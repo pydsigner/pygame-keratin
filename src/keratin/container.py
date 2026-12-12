@@ -34,10 +34,73 @@ class Container[T = None](Widget):
     def remove(self, child: Widget | typing.Iterable[Widget]):
         if isinstance(child, Widget):
             self.children.pop(child, None)
+            child.defocus()
             child.parent = None
         else:
             for c in child:
                 self.remove(c)
+
+    def defocus(self) -> None:
+        """Drop focus from this container and every descendant."""
+        super().defocus()
+        for child in list(self.children):
+            child.defocus()
+
+    def defocus_except(self, keep: Widget) -> None:
+        """Defocus every descendant except ``keep``, then tell our parent.
+
+        ``keep`` is the widget that is taking focus, or an ancestor of it.
+        Parent containers repeat the same exclusion so the rest of the tree
+        loses focus.
+        """
+        for child in list(self.children):
+            if child is not keep:
+                child.defocus()
+        if self.parent is not None:
+            self.parent.defocus_except(self)
+
+    def _defocus_descendants(self) -> None:
+        for child in list(self.children):
+            child.defocus()
+
+    def iter_focusable(self) -> typing.Iterator[Widget]:
+        """Yield visible focusable widgets in this container, parents before children."""
+        if not self.visible:
+            return
+        yield from super().iter_focusable()
+        for child in self.children:
+            yield from child.iter_focusable()
+
+    def focusable_at(self, pos: tuple[float, float]) -> Widget | None:
+        """Return the descendant focus should move to at ``pos``, if any."""
+        if not self.visible:
+            return None
+        for child in self.children:
+            found = child.focusable_at(pos)
+            if found is not None:
+                return found
+        return super().focusable_at(pos)
+
+    def focus_target(self) -> Widget | None:
+        """Focused descendant, otherwise the first place focus can be sent."""
+        if not self.visible:
+            return None
+        current = self.focused_widget()
+        if current is not None:
+            return current
+        for child in self.children:
+            target = child.focus_target()
+            if target is not None:
+                return target
+        return super().focus_target()
+
+    def focused_widget(self) -> Widget | None:
+        """The focused descendant, or this container when it holds focus."""
+        for child in self.children:
+            found = child.focused_widget()
+            if found is not None:
+                return found
+        return self if self._focused else None
 
     def draw(self):
         if not self.visible or self.dirty == DIRTY_NONE:
@@ -52,6 +115,25 @@ class Container[T = None](Widget):
             child.update(dt)
 
     def handle_event(self, event: pygame.event.Event, received: bool) -> bool:
+        """Dispatch ``event`` to children and move focus for the root container.
+
+        Tab cycles focus. A left click focuses the focusable widget under the
+        cursor, or clears focus when the click lands on this container but not
+        on one. Only the root container, the one with no parent, does this, so
+        nested containers do not move focus a second time.
+        """
+        if not self.visible:
+            return False
+        if self.parent is None and not received:
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
+                self.cycle_focus(bool(event.mod & pygame.KMOD_SHIFT))
+                return True
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                target = self.focusable_at(event.pos)
+                if target is not None:
+                    target.focused = True
+                elif self.abs_rect.collidepoint(event.pos):
+                    self.defocus()
         for child in self.children:
             if child.handle_event(event, received):
                 received = True
