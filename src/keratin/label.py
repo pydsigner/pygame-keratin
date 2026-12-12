@@ -1,0 +1,112 @@
+
+import pygame
+
+from .widget import (
+    ALIGN_BOTTOM,
+    ALIGN_CENTER,
+    ALIGN_LEFT,
+    ALIGN_RIGHT,
+    ALIGN_TOP,
+    DIRTY_CONTENT,
+    DIRTY_LAYOUT,
+    DIRTY_NONE,
+    AlignHorizontal,
+    AlignVertical,
+    Widget,
+)
+
+
+class Label(Widget):
+    def __init__(self,
+                 text: str,
+                 font: pygame.font.Font,
+                 color: pygame.typing.ColorLike = (255, 255, 255),
+                 *,
+                 text_align: tuple[AlignHorizontal, AlignVertical] = (ALIGN_LEFT, ALIGN_TOP),
+                 **kw):
+        super().__init__(**kw)
+        self.font = font
+        self._text = text
+        self._color = color
+        self._text_align = text_align
+        self.text_image = self.font.render(text, True, self.color, wraplength=int(self.max_width-self.padding[0]*2))
+        self.inner_rect = self.text_image.get_frect()
+
+    @property
+    def rect(self) -> pygame.FRect:
+        return self._rect
+    @rect.setter
+    def rect(self, value: pygame.FRect):
+        old_rect = getattr(self, '_rect', None)
+        self._rect = value
+        if old_rect is None or self._rect.size != old_rect.size:
+            self.dirty = DIRTY_LAYOUT
+            self.on_resize(old_rect, self._rect)
+        self._align_text()
+
+    @property
+    def inner_rect(self) -> pygame.FRect:
+        return self._inner_rect
+    @inner_rect.setter
+    def inner_rect(self, value: pygame.FRect):
+        old_inner_rect = getattr(self, '_inner_rect', None)
+        self._inner_rect = value
+        if old_inner_rect is None or self._inner_rect.size != old_inner_rect.size:
+            new_rect = value.inflate(self.padding[0] * 2, self.padding[1] * 2)
+            new_rect.w = min(max(new_rect.w, self.min_size[0]), self.max_size[0])
+            new_rect.h = min(max(new_rect.h, self.min_size[1]), self.max_size[1])
+            self.rect = new_rect
+
+    @property
+    def text_align(self) -> tuple[AlignHorizontal, AlignVertical]:
+        return self._text_align
+    @text_align.setter
+    def text_align(self, value: tuple[AlignHorizontal, AlignVertical]):
+        self._text_align = value
+        self._align_text()
+        self.dirty = max(self.dirty, DIRTY_CONTENT)
+
+    def _align_text(self):
+        if self.text_align[0] == ALIGN_LEFT:
+            self.inner_rect.left = self.padding[0]
+        elif self.text_align[0] == ALIGN_CENTER:
+            self.inner_rect.centerx = self.rect.w / 2
+        elif self.text_align[0] == ALIGN_RIGHT:
+            self.inner_rect.right = self.rect.w - self.padding[0]
+
+        if self.text_align[1] == ALIGN_TOP:
+            self.inner_rect.top = self.padding[1]
+        elif self.text_align[1] == ALIGN_CENTER:
+            self.inner_rect.centery = self.rect.h / 2
+        elif self.text_align[1] == ALIGN_BOTTOM:
+            self.inner_rect.bottom = self.rect.h - self.padding[1]
+
+    @property
+    def text(self) -> str:
+        return self._text
+    @text.setter
+    def text(self, value: str):
+        if self._text == value:
+            return
+        self._text = value
+        # Note: if there are any newlines in the text, the width of the text
+        # image will be wraplength, no matter how much space the text actually
+        # requires!
+        self.text_image = self.font.render(value, True, self.color, wraplength=int(self.max_width-self.padding[0]*2))
+        self.inner_rect = self.text_image.get_frect()
+        self.dirty = max(self.dirty, DIRTY_CONTENT)
+
+    @property
+    def color(self):
+        return self._color
+    @color.setter
+    def color(self, value: pygame.typing.ColorLike):
+        self._color = value
+        self.text_image = self.font.render(self.text, True, value, wraplength=int(self.max_width-self.padding[0]*2))
+        self.dirty = max(self.dirty, DIRTY_CONTENT)
+
+    def draw(self):
+        if not self.visible or self.dirty == DIRTY_NONE:
+            return
+        super().draw()
+        self.image.blit(self.text_image, self.inner_rect)
