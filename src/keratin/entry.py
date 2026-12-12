@@ -37,7 +37,7 @@ class Entry(Widget):
         """
         kw.setdefault('focusable', True)
         kw.setdefault('bg_color', (32, 32, 32, 255))
-        self.font = font
+        self._font = font
         self._color = color
         self._text = _single_line(text)
         self._cursor = len(self._text)
@@ -85,6 +85,15 @@ class Entry(Widget):
         self._cursor = min(max(0, int(value)), len(self._text))
         self._ensure_cursor_visible()
         self._restart_cursor()
+
+    @property
+    def font(self) -> pygame.font.Font:
+        """Font used to draw the text and place the caret."""
+        return self._font
+    @font.setter
+    def font(self, value: pygame.font.Font):
+        self._font = value
+        self._render_text()
 
     @property
     def color(self) -> pygame.typing.ColorLike:

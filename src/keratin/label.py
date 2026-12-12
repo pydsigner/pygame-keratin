@@ -25,12 +25,29 @@ class Label(Widget):
                  text_align: tuple[AlignHorizontal, AlignVertical] = (ALIGN_LEFT, ALIGN_TOP),
                  **kw):
         super().__init__(**kw)
-        self.font = font
+        self._font = font
         self._text = text
         self._color = color
         self._text_align = text_align
-        self.text_image = self.font.render(text, True, self.color, wraplength=int(self.max_width-self.padding[0]*2))
+        self._render_text()
+
+    @property
+    def font(self) -> pygame.font.Font:
+        """Font used to render ``text``. Setting it rebuilds the text image."""
+        return self._font
+    @font.setter
+    def font(self, value: pygame.font.Font):
+        self._font = value
+        self._render_text()
+
+    def _render_text(self) -> None:
+        # If the text contains newlines, the image width is wraplength even
+        # when the lines themselves are shorter.
+        self.text_image = self.font.render(
+            self.text, True, self.color, wraplength=int(self.max_width - self.padding[0] * 2),
+        )
         self.inner_rect = self.text_image.get_frect()
+        self.dirty = max(self.dirty, DIRTY_CONTENT)
 
     @property
     def rect(self) -> pygame.FRect:
@@ -89,12 +106,7 @@ class Label(Widget):
         if self._text == value:
             return
         self._text = value
-        # Note: if there are any newlines in the text, the width of the text
-        # image will be wraplength, no matter how much space the text actually
-        # requires!
-        self.text_image = self.font.render(value, True, self.color, wraplength=int(self.max_width-self.padding[0]*2))
-        self.inner_rect = self.text_image.get_frect()
-        self.dirty = max(self.dirty, DIRTY_CONTENT)
+        self._render_text()
 
     @property
     def color(self):
@@ -102,8 +114,7 @@ class Label(Widget):
     @color.setter
     def color(self, value: pygame.typing.ColorLike):
         self._color = value
-        self.text_image = self.font.render(self.text, True, value, wraplength=int(self.max_width-self.padding[0]*2))
-        self.dirty = max(self.dirty, DIRTY_CONTENT)
+        self._render_text()
 
     def draw(self):
         if not self.visible or self.dirty == DIRTY_NONE:

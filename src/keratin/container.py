@@ -25,20 +25,32 @@ class Container[T = None](Widget):
 
     def add(self, child: Widget | typing.Iterable[Widget], location: T = None):
         if isinstance(child, Widget):
-            child.parent = self
+            # Register before setting parent so sibling selectors can see the
+            # new child when the stylesheet restyles it.
             self.children[child] = location
+            child.parent = self
         else:
             for c in child:
                 self.add(c, location)
 
     def remove(self, child: Widget | typing.Iterable[Widget]):
         if isinstance(child, Widget):
-            self.children.pop(child, None)
+            followers: list[Widget] = []
+            if child in self.children:
+                ordered = list(self.children)
+                followers = ordered[ordered.index(child) + 1:]
+                del self.children[child]
             child.defocus()
             child.parent = None
+            for sibling in followers:
+                sibling.restyle()
         else:
             for c in child:
                 self.remove(c)
+
+    def iter_style_children(self) -> typing.Iterator[Widget]:
+        """Yield children in insertion order so descendant selectors can walk them."""
+        yield from list(self.children)
 
     def defocus(self) -> None:
         """Drop focus from this container and every descendant."""

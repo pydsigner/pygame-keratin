@@ -28,8 +28,9 @@ classifiers = [
 dynamic = ["version"]
 
 dependencies = [
-    "pygame-ce>=2.4.0",
+    "cssselect>=1.2",
     "numpy>=2.4.1",
+    "pygame-ce>=2.4.0",
 ]
 
 [project.urls]

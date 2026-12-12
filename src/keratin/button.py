@@ -26,6 +26,9 @@ class Button(Widget):
 
     The button sizes itself around ``content`` unless ``rect`` is given. Later
     rectangle changes place ``content`` in the padded inner area.
+
+    ``font``, ``color``, and ``text_align`` read and write those attributes on
+    a label built from string ``content``, so a stylesheet can target the button.
     """
 
     content: Widget
@@ -150,6 +153,40 @@ class Button(Widget):
             max(0, self.rect.w - self.padding[0] * 2),
             max(0, self.rect.h - self.padding[1] * 2),
         )
+
+    def iter_style_children(self) -> typing.Iterator[Widget]:
+        """Yield ``content`` so selectors can match the button's label."""
+        content = getattr(self, 'content', None)
+        if isinstance(content, Widget):
+            yield content
+
+    @property
+    def font(self) -> pygame.font.Font:
+        """Font of the label built from string ``content``.
+
+        Setting it redraws that label and resizes the button around it.
+        """
+        return self.content.font
+    @font.setter
+    def font(self, value: pygame.font.Font):
+        self.content.font = value
+        self._fit_to_content()
+
+    @property
+    def color(self) -> pygame.typing.ColorLike:
+        """Text color of the label built from string ``content``."""
+        return self.content.color
+    @color.setter
+    def color(self, value: pygame.typing.ColorLike):
+        self.content.color = value
+
+    @property
+    def text_align(self):
+        """Alignment of the label built from string ``content``."""
+        return self.content.text_align
+    @text_align.setter
+    def text_align(self, value):
+        self.content.text_align = value
 
     @property
     def state(self) -> ButtonState:
