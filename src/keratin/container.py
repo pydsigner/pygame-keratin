@@ -209,8 +209,8 @@ class GridContainer(Container[tuple[int, int]]):
         if self.dirty != DIRTY_LAYOUT:
             return
 
-        n_columns = max([loc[0]+1 for loc in self.children.values()], default=0)
-        n_rows = max([loc[1]+1 for loc in self.children.values()], default=0)
+        n_columns = max((loc[0] + 1 for loc in self.children.values()), default=0)
+        n_rows = max((loc[1] + 1 for loc in self.children.values()), default=0)
 
         columns_curr = np.zeros(n_columns)
         columns_min = np.zeros(n_columns)
@@ -269,7 +269,7 @@ class GridContainer(Container[tuple[int, int]]):
                     too_big = ((columns_curr + w_adjustment) > columns_max).nonzero()[0]
                 else:
                     break
-        elif adj_width < 0 and columns_shrink.sum() > 0:
+        elif adj_width < 0 < columns_shrink.sum():
             # We need to shrink our columns, and at least one column can shrink.
             basis = np.maximum(columns_curr, np.ones(n_columns)) * columns_shrink
             w_adjustment = basis / basis.sum() * adj_width
@@ -298,7 +298,7 @@ class GridContainer(Container[tuple[int, int]]):
                     too_big = ((rows_curr + h_adjustment) > rows_max).nonzero()[0]
                 else:
                     break
-        elif adj_height < 0 and rows_shrink.sum() > 0:
+        elif adj_height < 0 < rows_shrink.sum():
             basis = np.maximum(rows_curr, np.ones(n_rows)) * rows_shrink
             h_adjustment = basis / basis.sum() * adj_height
             too_small = ((rows_curr + h_adjustment) < rows_min).nonzero()[0]

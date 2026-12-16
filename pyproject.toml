@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "pygame-keratin"
 description = "A UI framework for Pygame."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 license = "Apache-2.0"
 authors = [
     {"name" = "Daniel Foerster", "email" = "pydsigner@gmail.com"},
@@ -18,8 +18,6 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
@@ -78,8 +76,8 @@ jobs = 1
 persistent = true
 # Minimum Python version to use for version dependent checks. Will default to the
 # version used to run pylint.
-py-version = "3.11"
-extension-pkg-whitelist = []
+py-version = "3.13"
+extension-pkg-allow-list = ["pygame"]
 
 [tool.pylint.basic]
 # Naming style matching correct argument names.
@@ -107,6 +105,7 @@ variable-naming-style = "snake_case"
 
 # Good variable names which should always be accepted, separated by a comma.
 good-names = ["i", "k", "v", "x", "y", "e", "ex", "_", "T2"]
+bad-names = ["foo", "baz"]
 
 # Minimum line length for functions/classes that require docstrings, shorter ones
 # are exempt.

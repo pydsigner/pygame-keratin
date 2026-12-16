@@ -200,10 +200,8 @@ class Entry(Widget):
         view = max(1, self.rect.w - self.padding[0] * 2)
         if caret - self._scroll > view - 1:
             self._scroll = caret - (view - 1)
-        if caret < self._scroll:
-            self._scroll = caret
-        if self._scroll < 0:
-            self._scroll = 0
+        self._scroll = min(self._scroll, caret)
+        self._scroll = max(self._scroll, 0)
 
     def _index_at(self, local_x: float) -> int:
         target = local_x - self.padding[0] + self._scroll

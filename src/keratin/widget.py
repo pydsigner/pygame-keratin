@@ -324,8 +324,7 @@ class Widget:
         if self.parent:
             _p = self.parent.abs_rect
             return self.rect.move(_p.x, _p.y)
-        else:
-            return self.rect
+        return self.rect
 
     @property
     def parent(self) -> 'Container[typing.Any] | None':
@@ -654,9 +653,10 @@ class Widget:
         target.focused = True
         return True
 
-    def update(self, dt: float):
-        """Advance the widget by ``dt`` seconds. The base implementation does nothing."""
-        ...
+    def update(self, dt: float, /):
+        """
+        Advance the widget by ``dt`` seconds. The base implementation does nothing.
+        """
 
     def on_resize(self, old_rect: pygame.FRect | None, new_rect: pygame.FRect):
         """Allocate a new ``image`` after ``rect`` changes size.
