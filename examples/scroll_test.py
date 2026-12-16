@@ -6,7 +6,7 @@ from keratin.button import Button
 from keratin.label import Label
 from keratin.scroll import ScrollContainer
 from keratin.slider import Slider
-from keratin.widget import ALIGN_LEFT, ALIGN_CENTER
+from keratin.widget import ALIGN_CENTER, ALIGN_LEFT
 
 # Drag the sliders, or scroll the list with the wheel and the bars.
 # Shift plus the wheel scrolls sideways when a row is wider than the view.

@@ -3,8 +3,8 @@ import sys
 import pygame
 
 from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, Button
-from keratin.container import GridContainer
 from keratin.entry import Entry
+from keratin.grid import GridContainer
 from keratin.label import Label
 from keratin.widget import ALIGN_CENTER, ALIGN_LEFT, Widget
 
@@ -18,7 +18,7 @@ pygame.display.set_caption('keratin form')
 
 grid = GridContainer(screen.width, screen.height, spacing=12, padding=16, bg_color='white')
 font = pygame.font.SysFont('dejavusans', 24)
-field = dict(growth_rate=(1, 0), border_radius=8, padding=(8, 6))
+field = {'growth_rate': (1, 0), 'border_radius': 8, 'padding': (8, 6)}
 
 
 def caption(text: str) -> Label:
@@ -74,14 +74,14 @@ badge = Widget(
     max_size=(badge_size, badge_size),
 )
 
-grid.add(caption('Name'), (0, 0))
-grid.add(name, (1, 0))
-grid.add(caption('Note'), (0, 1))
-grid.add(note, (1, 1))
-grid.add(submit, (0, 2))
-grid.add(widget_button, (1, 2))
-grid.add(caption('Mask'), (0, 3))
-grid.add(badge, (1, 3))
+grid.add(caption('Name'), column=0, row=0)
+grid.add(name, column=1, row=0)
+grid.add(caption('Note'), column=0, row=1)
+grid.add(note, column=1, row=1)
+grid.add(submit, column=0, row=2)
+grid.add(widget_button, column=1, row=2)
+grid.add(caption('Mask'), column=0, row=3)
+grid.add(badge, column=1, row=3)
 
 clock = pygame.time.Clock()
 

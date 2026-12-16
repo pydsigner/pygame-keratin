@@ -1,0 +1,269 @@
+import typing
+
+import numpy as np
+import pygame
+
+from .container import Container, _missing
+from .widget import (
+    ALIGN_CENTER,
+    ALIGN_LEFT,
+    ALIGN_TOP,
+    DIRTY_LAYOUT,
+    AlignHorizontal,
+    AlignVertical,
+    Widget,
+)
+
+
+class GridLocation(typing.TypedDict):
+    """Cell a child occupies in a :class:`GridContainer`.
+
+    ``column`` and ``row`` start at 0. ``columnspan`` and ``rowspan`` default
+    to 1 and cover the spanned cells plus the gaps between them.
+    """
+
+    column: int
+    row: int
+    columnspan: typing.NotRequired[int]
+    rowspan: typing.NotRequired[int]
+
+
+def _grid_cell(location: GridLocation) -> tuple[int, int, int, int]:
+    _missing('GridContainer.add', location, 'column', 'row')
+    column = location['column']
+    row = location['row']
+    columnspan = location.get('columnspan', 1)
+    rowspan = location.get('rowspan', 1)
+    if column < 0 or row < 0 or columnspan < 1 or rowspan < 1:
+        raise ValueError(f'invalid grid location {location!r}')
+    return column, row, columnspan, rowspan
+
+
+def _spread(track: np.ndarray, start: int, span: int, needed: float, spacing: float) -> None:
+    """Add any shortfall in ``needed`` evenly across ``span`` tracks."""
+    extra = needed - (track[start:start + span].sum() + spacing * (span - 1))
+    if extra > 0:
+        track[start:start + span] += extra / span
+
+
+def _absorb_spans(
+        specs: list[tuple[int, int, float, float, float, float, float]],
+        tracks: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+        spacing: float) -> None:
+    """Grow tracks so a widget that spans more than one of them can fit."""
+    for start, span, curr, minimum, maximum, shrink, grow in specs:
+        if span <= 1:
+            continue
+        _spread(tracks[0], start, span, curr, spacing)
+        _spread(tracks[1], start, span, minimum, spacing)
+        share = maximum / span
+        for index in range(start, start + span):
+            if tracks[2][index] == 0:
+                tracks[2][index] = share
+            if np.isinf(tracks[3][index]):
+                tracks[3][index] = shrink
+            elif shrink > 0:
+                tracks[3][index] = min(tracks[3][index], shrink)
+            tracks[4][index] = max(tracks[4][index], grow)
+
+
+
+class GridContainer(Container[GridLocation]):
+    """Places children in rows and columns, like Tk's grid.
+
+    A child covers one cell unless ``columnspan`` or ``rowspan`` says
+    otherwise. ``h_align`` and ``v_align`` place a child within its span when
+    the span is larger than the child's maximum size.
+    """
+
+    def __init__(self,
+                 w: float,
+                 h: float,
+                 spacing: float = 0,
+                 h_align: AlignHorizontal = ALIGN_CENTER,
+                 v_align: AlignVertical = ALIGN_CENTER,
+                 **kw):
+        super().__init__(w, h, **kw)
+        self.spacing = spacing
+        self.h_align: AlignHorizontal = h_align
+        self.v_align: AlignVertical = v_align
+
+    def add(self, child: Widget | typing.Iterable[Widget], **location: typing.Unpack[GridLocation]):
+        """Add ``child`` at ``column`` and ``row``.
+
+        ``columnspan`` and ``rowspan`` default to 1.
+
+        Raises:
+            TypeError: If ``column`` or ``row`` is missing.
+            ValueError: If a position is negative or a span is less than 1.
+        """
+        _grid_cell(location)
+        super().add(child, **location)
+
+    def update(self, dt: float):
+        super().update(dt)
+        if self.dirty != DIRTY_LAYOUT:
+            return
+
+        cells = [(child, *_grid_cell(location)) for child, location in self.children.items()]
+        n_columns = max((column + columnspan for _, column, _, columnspan, _ in cells), default=0)
+        n_rows = max((row + rowspan for _, _, row, _, rowspan in cells), default=0)
+
+        columns_curr = np.zeros(n_columns)
+        columns_min = np.zeros(n_columns)
+        columns_max = np.zeros(n_columns)
+        columns_shrink = np.full(n_columns, np.inf)
+        columns_grow = np.zeros(n_columns)
+        rows_curr = np.zeros(n_rows)
+        rows_min = np.zeros(n_rows)
+        rows_max = np.zeros(n_rows)
+        rows_shrink = np.full(n_rows, np.inf)
+        rows_grow = np.zeros(n_rows)
+
+        for child, col, row, columnspan, rowspan in cells:
+            # Single-cell widgets size their own track. Spans are applied after.
+            if rowspan == 1:
+                rows_curr[row] = max(rows_curr[row], child.rect.h)
+                rows_min[row] = max(rows_min[row], child.min_height)
+                rows_max[row] = max(rows_max[row], child.max_height)
+                rows_shrink[row] = min(rows_shrink[row], child.shrink_rate[1])
+                rows_grow[row] = max(rows_grow[row], child.growth_rate[1])
+            if columnspan == 1:
+                columns_curr[col] = max(columns_curr[col], child.rect.w)
+                columns_min[col] = max(columns_min[col], child.min_width)
+                columns_max[col] = max(columns_max[col], child.max_width)
+                columns_shrink[col] = min(columns_shrink[col], child.shrink_rate[0])
+                columns_grow[col] = max(columns_grow[col], child.growth_rate[0])
+
+        _absorb_spans(
+            [(col, columnspan, child.rect.w, child.min_width, child.max_width,
+              child.shrink_rate[0], child.growth_rate[0])
+             for child, col, _row, columnspan, _rowspan in cells],
+            (columns_curr, columns_min, columns_max, columns_shrink, columns_grow),
+            self.spacing,
+        )
+        _absorb_spans(
+            [(row, rowspan, child.rect.h, child.min_height, child.max_height,
+              child.shrink_rate[1], child.growth_rate[1])
+             for child, _col, row, _columnspan, rowspan in cells],
+            (rows_curr, rows_min, rows_max, rows_shrink, rows_grow),
+            self.spacing,
+        )
+
+        # What's our current layout size?
+        content_width = columns_curr.sum() + self.spacing * ((n_columns or 1) - 1)
+        content_height = rows_curr.sum() + self.spacing * ((n_rows or 1) - 1)
+        # How much space do we have left to fill?
+        adj_width = self.inner_rect.w - content_width
+        adj_height = self.inner_rect.h - content_height
+
+        if adj_width > 0 and columns_grow.sum() > 0:
+            # We have extra space to fill, and at least one column can grow.
+            basis = np.maximum(columns_curr, np.ones(n_columns)) * columns_grow
+            w_adjustment = basis / basis.sum() * adj_width
+            # Check if we've overinflated any columns, and if so, redistribute
+            # the extra space to the other columns.
+            too_big = ((columns_curr + w_adjustment) > columns_max).nonzero()[0]
+            while too_big.size:
+                w_adjustment[too_big] = columns_max[too_big] - columns_curr[too_big]
+                basis[too_big] = 0
+                # Are there any columns left that we can still allocate to?
+                if basis.sum() > 0:
+                    w_adjustment += basis / basis.sum() * (adj_width - w_adjustment.sum())
+                    too_big = ((columns_curr + w_adjustment) > columns_max).nonzero()[0]
+                else:
+                    break
+        elif adj_width < 0 < columns_shrink.sum():
+            # We need to shrink our columns, and at least one column can shrink.
+            basis = np.maximum(columns_curr, np.ones(n_columns)) * columns_shrink
+            w_adjustment = basis / basis.sum() * adj_width
+            too_small = ((columns_curr + w_adjustment) < columns_min).nonzero()[0]
+            while too_small.size:
+                w_adjustment[too_small] = columns_min[too_small] - columns_curr[too_small]
+                basis[too_small] = 0
+                if basis.sum() > 0:
+                    w_adjustment += basis / basis.sum() * (adj_width - w_adjustment.sum())
+                    too_small = ((columns_curr + w_adjustment) < columns_min).nonzero()[0]
+                else:
+                    break
+        else:
+            # No width adjustment is needed or possible.
+            w_adjustment = np.zeros(n_columns)
+
+        if adj_height > 0 and rows_grow.sum() > 0:
+            basis = np.maximum(rows_curr, np.ones(n_rows)) * rows_grow
+            h_adjustment = basis / basis.sum() * adj_height
+            too_big = ((rows_curr + h_adjustment) > rows_max).nonzero()[0]
+            while too_big.size:
+                h_adjustment[too_big] = rows_max[too_big] - rows_curr[too_big]
+                basis[too_big] = 0
+                if basis.sum() > 0:
+                    h_adjustment += basis / basis.sum() * (adj_height - h_adjustment.sum())
+                    too_big = ((rows_curr + h_adjustment) > rows_max).nonzero()[0]
+                else:
+                    break
+        elif adj_height < 0 < rows_shrink.sum():
+            basis = np.maximum(rows_curr, np.ones(n_rows)) * rows_shrink
+            h_adjustment = basis / basis.sum() * adj_height
+            too_small = ((rows_curr + h_adjustment) < rows_min).nonzero()[0]
+            while too_small.size:
+                h_adjustment[too_small] = rows_min[too_small] - rows_curr[too_small]
+                basis[too_small] = 0
+                if basis.sum() > 0:
+                    h_adjustment += basis / basis.sum() * (adj_height - h_adjustment.sum())
+                    too_small = ((rows_curr + h_adjustment) < rows_min).nonzero()[0]
+                else:
+                    break
+        else:
+            h_adjustment = np.zeros(n_rows)
+
+        column_sizes = columns_curr + w_adjustment
+        row_sizes = rows_curr + h_adjustment
+
+        content_width = column_sizes.sum() + self.spacing * ((n_columns or 1) - 1)
+        content_height = row_sizes.sum() + self.spacing * ((n_rows or 1) - 1)
+
+        # Resize the container to fit the content, if possible.
+        new_rect = self.rect.copy()
+
+        if content_width > self.inner_rect.w and self.max_width > self.rect.w:
+            new_rect.w = min(content_width + self.padding[0] * 2, self.max_width)
+        elif content_width < self.inner_rect.w and self.min_width < self.rect.w:
+            new_rect.w = max(content_width + self.padding[0] * 2, self.min_width)
+
+        if content_height > self.inner_rect.h and self.max_height > self.rect.h:
+            new_rect.h = min(content_height + self.padding[1] * 2, self.max_height)
+        elif content_height < self.inner_rect.h and self.min_height < self.rect.h:
+            new_rect.h = max(content_height + self.padding[1] * 2, self.min_height)
+
+        self.rect = new_rect
+
+        # Move/resize children to fit the grid
+        for child, col, row, columnspan, rowspan in cells:
+            cell_x = self.padding[0] + sum(column_sizes[:col]) + self.spacing * col
+            cell_y = self.padding[1] + sum(row_sizes[:row]) + self.spacing * row
+            span_w = sum(column_sizes[col:col + columnspan]) + self.spacing * (columnspan - 1)
+            span_h = sum(row_sizes[row:row + rowspan]) + self.spacing * (rowspan - 1)
+            child_w = min(span_w, child.max_width)
+            child_h = min(span_h, child.max_height)
+
+            if self.h_align == ALIGN_LEFT:
+                child_x = cell_x
+            elif self.h_align == ALIGN_CENTER:
+                child_x = cell_x + (span_w - child_w) / 2
+            else:
+                child_x = cell_x + (span_w - child_w)
+
+            if self.v_align == ALIGN_TOP:
+                child_y = cell_y
+            elif self.v_align == ALIGN_CENTER:
+                child_y = cell_y + (span_h - child_h) / 2
+            else:
+                child_y = cell_y + (span_h - child_h)
+
+            child.rect = pygame.FRect(
+                child_x,
+                child_y,
+                child_w,
+                child_h
+            )

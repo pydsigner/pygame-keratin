@@ -24,7 +24,7 @@ def test_cascade_matches_the_sketch():
     manager.add('.negative', color='red')
     container = manager.new(GridContainer, '.main-menu', 800, 600)
     button = manager.new_child(
-        Button, '.negative', container, 'Cancel', _noop, location=(0, 0),
+        Button, '.negative', container, 'Cancel', _noop, column=0, row=0,
     )
     assert button.color == 'red'
     assert button.content.color == 'red'
@@ -40,11 +40,11 @@ def test_specificity_source_order_and_caller_kwargs():
     manager.add('.negative', padding=4)
     manager.add('.main-menu button', padding=10, font=FONT)
     container = manager.new(GridContainer, '.main-menu', 200, 100)
-    styled = manager.new_child(Button, '.negative', container, 'No', _noop, location=(0, 0))
+    styled = manager.new_child(Button, '.negative', container, 'No', _noop, column=0, row=0)
     # (0, 1, 1) from ".main-menu button" beats (0, 1, 0) from ".negative".
     assert styled.padding == (10, 10)
     explicit = manager.new_child(
-        Button, '.negative', container, 'Keep', _noop, padding=3, location=(0, 1),
+        Button, '.negative', container, 'Keep', _noop, padding=3, column=0, row=1,
     )
     assert explicit.padding == (3, 3)
     manager.add('.negative', padding=8)
@@ -59,10 +59,10 @@ def test_parent_and_tag_changes_reapply_rules():
     manager.add('.positive', color='blue')
     menu = manager.new(GridContainer, '.main-menu', 200, 100)
     other = manager.new(GridContainer, '.other', 200, 100)
-    button = manager.new_child(Button, '.negative', menu, 'No', _noop, location=(0, 0))
+    button = manager.new_child(Button, '.negative', menu, 'No', _noop, column=0, row=0)
     assert button.padding == (10, 10)
     menu.remove(button)
-    other.add(button, (0, 0))
+    other.add(button, column=0, row=0)
     assert button.padding == (0, 0)
     assert button.color == 'red'
     assert button.font is FONT
@@ -72,7 +72,7 @@ def test_parent_and_tag_changes_reapply_rules():
     button.tags.clear()
     assert button.color == (255, 255, 255)
     adopted = Button('Later', _noop, font=SMALL)
-    menu.add(adopted, (1, 0))
+    menu.add(adopted, column=1, row=0)
     assert adopted.style_manager is manager
     assert adopted.padding == (10, 10)
     assert adopted.content.style_manager is manager
@@ -132,14 +132,14 @@ def test_rejected_selectors_and_properties():
         raise AssertionError('expected a combinator subject to be rejected')
     menu = manager.new(GridContainer, '.menu', 40, 40)
     try:
-        manager.new_child(Button, '.negative', menu, 'X', _noop, location=(0, 0))
+        manager.new_child(Button, '.negative', menu, 'X', _noop, column=0, row=0)
     except TypeError:
         pass
     else:
         raise AssertionError('expected a missing font to be reported')
     manager.add('.negative', colour='red', font=FONT)
     try:
-        manager.new_child(Button, '.negative', menu, 'X', _noop, location=(0, 0))
+        manager.new_child(Button, '.negative', menu, 'X', _noop, column=0, row=0)
     except AttributeError:
         pass
     else:

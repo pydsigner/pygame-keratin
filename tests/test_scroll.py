@@ -107,3 +107,62 @@ def test_scroll_wheel_and_horizontal_bar():
     assert scroller.scroll_x == 20
     scroller.update(0)
     assert next(iter(scroller.children)).rect.x == -20
+
+
+def test_scroll_horizontal_row():
+    scroller = ScrollContainer(80, 100, spacing=0, padding=0, bar_size=10, horizontal=True)
+    boxes = [_box(40, 80, focusable=True) for _ in range(5)]
+    scroller.add(boxes)
+    scroller.update(0)
+    assert scroller.content_size[0] == 200
+    assert scroller.max_scroll_x == 120
+    assert scroller._hbar.visible
+    assert not scroller._vbar.visible
+    assert [child.rect.x for child in boxes] == [0, 40, 80, 120, 160]
+    assert scroller.focusable_at((10, 10)) is boxes[0]
+    assert scroller.focusable_at((90, 10)) is None
+
+    scroller.scroll_x = 40
+    scroller.update(0)
+    assert [child.rect.x for child in boxes] == [-40, 0, 40, 80, 120]
+    assert scroller.focusable_at((10, 10)) is boxes[1]
+    assert scroller._hbar.value == 40
+    assert scroller._hbar.thumb_span == 80 / 200
+
+
+def test_scroll_horizontal_wheel_follows_the_row():
+    scroller = ScrollContainer(80, 100, spacing=0, padding=0, bar_size=10, wheel_step=20, horizontal=True)
+    scroller.add(_box(300, 40))
+    scroller.update(0)
+    assert scroller.max_scroll_x == 220
+    assert not scroller._vbar.visible
+    pygame.mouse.set_pos((20, 20))
+    wheel = pygame.event.Event(
+        pygame.MOUSEWHEEL, x=0, y=-1, precise_x=0, precise_y=-1, window=None,
+    )
+    assert scroller.handle_event(wheel, False)
+    assert scroller.scroll_x == 20
+    scroller.update(0)
+    assert next(iter(scroller.children)).rect.x == -20
+
+
+def test_scroll_horizontal_stretches_height_and_can_switch():
+    scroller = ScrollContainer(120, 50, spacing=0, padding=0, bar_size=10, horizontal=True)
+    box = Widget(
+        rect=pygame.FRect(0, 0, 30, 10),
+        min_size=(30, 10),
+        max_size=(30, 200),
+        bg_color=(20, 20, 20),
+    )
+    scroller.add(box)
+    scroller.update(0)
+    assert (box.rect.x, box.rect.y, box.rect.w, box.rect.h) == (0, 0, 30, 50)
+
+    column = ScrollContainer(200, 200, spacing=0, padding=0, bar_size=10)
+    first, second = _box(40, 30), _box(40, 30)
+    column.add((first, second))
+    column.update(0)
+    assert (second.rect.x, second.rect.y) == (0, 30)
+    column.horizontal = True
+    column.update(0)
+    assert (second.rect.x, second.rect.y) == (40, 0)

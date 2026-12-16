@@ -343,7 +343,7 @@ class StyleManager:
         sm.add('.main-menu button', font=font, padding=10)
         sm.add('.negative', color='red')
         menu = sm.new(GridContainer, '.main-menu', 800, 600)
-        button = sm.new_child(Button, '.negative', menu, 'Cancel', command, location=(0, 0))
+        button = sm.new_child(Button, '.negative', menu, 'Cancel', command, column=0, row=0)
         button.color, button.padding  # 'red', (10, 10)
     """
 
@@ -369,16 +369,18 @@ class StyleManager:
             self._order += 1
         self._refresh()
 
-    def new(self,
-            cls: type['Widget'],
-            subject: str = '',
-            parent: 'Container[T]' | None = None,
-            location: 'T' | None = None) -> typing.Callable[..., 'Widget']:
+    def new[T, W](self,
+               cls: type[W],
+               subject: str = '',
+               parent: 'Container[T] | None' = None,
+               **location: typing.Unpack[T]) -> typing.Callable[..., W]:  # pyright: ignore[reportGeneralTypeIssues]
         """Create a ``cls`` described by ``subject`` and apply matching rules.
 
         ``args`` and ``kwargs`` are the widget constructor arguments. They
         override stylesheet values of the same name. The widget and the
-        children it already owns use this manager.
+        children it already owns use this manager. ``location`` keywords are
+        forwarded to ``parent.add`` when ``parent`` is given, for example
+        ``column`` and ``row`` on a grid.
 
         Raises:
             TypeError: If ``subject`` names a type ``cls`` is not.
@@ -388,12 +390,15 @@ class StyleManager:
         if element is not None and element.lower() not in element_names(cls):
             raise TypeError(f'{cls.__name__} does not match selector element {element!r}')
 
-        def _create(*args: object, **kwargs: object) -> 'Widget':
+        def _create(*args: object, **kwargs: object) -> W:
             styles = self.styles_for(_Subject(cls, tags, css_id, parent))
             user_keys = set(kwargs)
             kwargs.update(_injected_kwargs(cls, args, kwargs, styles))
             widget = cls(*args, **kwargs)
-            self._attach(widget, tags, css_id, user_keys, set(kwargs) - user_keys, parent, location)
+            self._attach(
+                typing.cast('Widget', widget), tags, css_id, user_keys,
+                set(kwargs) - user_keys, parent, location,
+            )
             return widget
 
         return _create
@@ -433,8 +438,8 @@ class StyleManager:
                 css_id: str | None,
                 user_keys: set[str],
                 injected: set[str],
-                parent: 'Widget | None',
-                location: object) -> None:
+                parent: 'Container[typing.Any] | None',
+                location: Mapping[str, object]) -> None:
         state = widget._style
         state.ready = False
         state.inline = user_keys
@@ -447,7 +452,7 @@ class StyleManager:
                 widget.claim_styled(name)
             widget._set_style_manager(self, restyle=False)
             if parent is not None:
-                parent.add(widget, location)
+                parent.add(widget, **location)
         finally:
             state.ready = True
         widget.restyle_affected()

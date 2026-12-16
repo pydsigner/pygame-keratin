@@ -3,26 +3,34 @@ import sys
 import pygame
 
 from keratin.button import Button
-from keratin.container import GridContainer
+from keratin.grid import GridContainer
 
 pygame.init()
 screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
 
+# Banner covers the whole top row. Tall covers two rows. Wide covers the
+# two cells under North and East. Resize the window to see the spans grow.
 grid = GridContainer(screen.width, screen.height, spacing=10, padding=10, bg_color='white')
 font = pygame.font.SysFont('dejavusans', 24)
-for i in range(9):
-    x = i // 3
-    y = i % 3
-    label = Button(
-        f'Label {i+1}: {x}, {y}',
+
+
+def button(text: str, max_size: tuple[int, int]) -> Button:
+    return Button(
+        text,
+        lambda event, text=text: print(f'{text} clicked'),
         font=font,
-        command=lambda e, i=i: print(f'Button {i+1} clicked'),
         growth_rate=1.0,
         shrink_rate=1.0,
         min_size=(50, 50),
-        max_size=(100 + x*70 + i*30, 120+y*20+i*30)
+        max_size=max_size,
     )
-    grid.add(label, (x, y))
+
+
+grid.add(button('Banner', (900, 80)), column=0, row=0, columnspan=3)
+grid.add(button('Tall', (180, 400)), column=0, row=1, rowspan=2)
+grid.add(button('North', (280, 160)), column=1, row=1)
+grid.add(button('East', (280, 160)), column=2, row=1)
+grid.add(button('Wide', (700, 140)), column=1, row=2, columnspan=2)
 
 clock = pygame.time.Clock()
 

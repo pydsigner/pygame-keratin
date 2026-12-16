@@ -7,21 +7,24 @@ from .widget import DIRTY_LAYOUT, DIRTY_NONE, Widget
 _OVERFLOW = 1.0
 
 
-class ScrollContainer(Container[None]):
-    """Vertical stack that scrolls when its children overflow the viewport.
+class ScrollContainer(Container):
+    """Stack that scrolls when its children overflow the viewport.
 
-    Children are stretched to the viewport width when their limits allow, then
-    placed top to bottom with ``spacing``. ``scroll_x`` and ``scroll_y`` are the
-    content offset in pixels. The wheel moves them while the pointer is over
-    this container; Shift sends the vertical wheel sideways. A ``Slider`` bar
-    appears on an axis that overflows. Those bars are not content children, so
-    they stay on the edge instead of scrolling away.
+    Children are stretched along the cross axis when their limits allow, then
+    placed with ``spacing``. The default stack runs top to bottom and stretches
+    to the viewport width. ``horizontal`` runs it left to right and stretches
+    to the viewport height. ``scroll_x`` and ``scroll_y`` are the content
+    offset in pixels. The wheel scrolls along the stack; Shift scrolls the
+    cross axis. A ``Slider`` bar appears on an axis that overflows. Those bars
+    are not content children, so they stay on the edge instead of scrolling
+    away.
 
     Mouse clicks outside the viewport, including on a bar, are not delivered to
     the scrolled children.
     """
 
-    def __init__(self, w: float, h: float, *, spacing: float = 0, bar_size: float = 14, wheel_step: float = 48, **kw):
+    def __init__(self, w: float, h: float, *, spacing: float = 0, bar_size: float = 14,
+                 wheel_step: float = 48, horizontal: bool = False, **kw):
         """Create a scrolling viewport.
 
         Args:
@@ -30,11 +33,13 @@ class ScrollContainer(Container[None]):
             spacing: Gap between stacked children.
             bar_size: Thickness of a scroll bar, in pixels.
             wheel_step: Pixels moved per wheel tick.
+            horizontal: Place children in a row instead of a column.
             **kw: ``Widget`` arguments for the viewport.
         """
         super().__init__(w, h, **kw)
         self.spacing = spacing
         self.wheel_step = wheel_step
+        self._horizontal = horizontal
         self._bar_size = bar_size
         self._scroll_x = 0.0
         self._scroll_y = 0.0
@@ -63,6 +68,18 @@ class ScrollContainer(Container[None]):
     @scroll_y.setter
     def scroll_y(self, value: float):
         self._set_scroll(float(value), vertical=True)
+
+    @property
+    def horizontal(self) -> bool:
+        """Whether children are placed in a row instead of a column."""
+        return self._horizontal
+    @horizontal.setter
+    def horizontal(self, value: bool):
+        value = bool(value)
+        if self._horizontal == value:
+            return
+        self._horizontal = value
+        self.dirty = DIRTY_LAYOUT
 
     @property
     def bar_size(self) -> float:
@@ -209,29 +226,38 @@ class ScrollContainer(Container[None]):
     def _apply_wheel(self, event: pygame.event.Event) -> None:
         dx = float(getattr(event, 'precise_x', event.x))
         dy = float(getattr(event, 'precise_y', event.y))
-        if pygame.key.get_mods() & pygame.KMOD_SHIFT:
+        shift = bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)
+        if shift != self._horizontal:
             dx += dy
             dy = 0.0
         self.scroll_x -= dx * self.wheel_step
         self.scroll_y -= dy * self.wheel_step
 
     def _layout(self) -> None:
-        rows, content_h = self._rows()
-        view_w = self.rect.w
-        view_h = self.rect.h
-        placed, content_w = self._fit_widths(rows, view_w)
-        show_y = content_h > view_h + _OVERFLOW
-        if show_y:
-            view_w = max(0.0, self.rect.w - self._bar_size)
-            placed, content_w = self._fit_widths(rows, view_w)
-        show_x = content_w > view_w + _OVERFLOW
-        if show_x:
-            view_h = max(0.0, self.rect.h - self._bar_size)
-            if not show_y and content_h > view_h + _OVERFLOW:
-                show_y = True
-                view_w = max(0.0, self.rect.w - self._bar_size)
-                placed, content_w = self._fit_widths(rows, view_w)
-                show_x = content_w > view_w + _OVERFLOW
+        items, content_main = self._measure_stack()
+        cross_limit = self.rect.h if self._horizontal else self.rect.w
+        main_limit = self.rect.w if self._horizontal else self.rect.h
+        placed, content_cross = self._fit_cross(items, cross_limit)
+        show_main = content_main > main_limit + _OVERFLOW
+        if show_main:
+            cross_limit = max(0.0, cross_limit - self._bar_size)
+            placed, content_cross = self._fit_cross(items, cross_limit)
+        show_cross = content_cross > cross_limit + _OVERFLOW
+        if show_cross:
+            main_limit = max(0.0, main_limit - self._bar_size)
+            if not show_main and content_main > main_limit + _OVERFLOW:
+                show_main = True
+                cross_limit = max(0.0, (self.rect.h if self._horizontal else self.rect.w) - self._bar_size)
+                placed, content_cross = self._fit_cross(items, cross_limit)
+                show_cross = content_cross > cross_limit + _OVERFLOW
+        if self._horizontal:
+            content_w, content_h = content_main, content_cross
+            view_w, view_h = main_limit, cross_limit
+            show_x, show_y = show_main, show_cross
+        else:
+            content_w, content_h = content_cross, content_main
+            view_w, view_h = cross_limit, main_limit
+            show_x, show_y = show_cross, show_main
         self._content_size = (content_w, content_h)
         self._view_size = (view_w, view_h)
         self._laid_out = True
@@ -243,36 +269,48 @@ class ScrollContainer(Container[None]):
         self._configure_bar(self._vbar, show_y, self.max_scroll_y, self._scroll_y, content_h, view_h, show_x)
         self._configure_bar(self._hbar, show_x, self.max_scroll_x, self._scroll_x, content_w, view_w, show_y)
 
-    def _rows(self) -> tuple[list[tuple[Widget, float, float]], float]:
-        rows: list[tuple[Widget, float, float]] = []
-        content_h = self.padding[1]
+    def _measure_stack(self) -> tuple[list[tuple[Widget, float, float]], float]:
+        items: list[tuple[Widget, float, float]] = []
+        pad = self.padding[0] if self._horizontal else self.padding[1]
+        total = pad
         visible = [child for child in self.children if child.visible]
         for index, child in enumerate(visible):
             width, height = self._child_size(child)
-            height = min(max(height, child.min_height), child.max_height)
-            rows.append((child, width, height))
-            content_h += height
+            if self._horizontal:
+                width = min(max(width, child.min_width), child.max_width)
+                total += width
+            else:
+                height = min(max(height, child.min_height), child.max_height)
+                total += height
+            items.append((child, width, height))
             if index < len(visible) - 1:
-                content_h += self.spacing
-        content_h += self.padding[1]
-        return rows, content_h
+                total += self.spacing
+        return items, total + pad
 
-    def _fit_widths(self, rows: list[tuple[Widget, float, float]], view_w: float):
-        avail = max(0.0, view_w - self.padding[0] * 2)
+    def _fit_cross(self, items: list[tuple[Widget, float, float]], view_cross: float):
+        pad = self.padding[1] if self._horizontal else self.padding[0]
+        avail = max(0.0, view_cross - pad * 2)
         placed: list[tuple[Widget, float, float]] = []
-        content_w = self.padding[0] * 2
-        for child, width, height in rows:
-            width = min(max(width, child.min_width, avail), child.max_width)
+        content = pad * 2
+        for child, width, height in items:
+            if self._horizontal:
+                height = min(max(height, child.min_height, avail), child.max_height)
+                content = max(content, height + pad * 2)
+            else:
+                width = min(max(width, child.min_width, avail), child.max_width)
+                content = max(content, width + pad * 2)
             placed.append((child, width, height))
-            content_w = max(content_w, width + self.padding[0] * 2)
-        return placed, content_w
+        return placed, content
 
     def _place(self, placed: list[tuple[Widget, float, float]]) -> None:
         x = self.padding[0] - self._scroll_x
         y = self.padding[1] - self._scroll_y
         for child, width, height in placed:
             child.rect = pygame.FRect(x, y, width, height)
-            y += height + self.spacing
+            if self._horizontal:
+                x += width + self.spacing
+            else:
+                y += height + self.spacing
 
     def _show_bar(self, bar: Slider, shown: bool) -> None:
         if shown and not bar.visible:

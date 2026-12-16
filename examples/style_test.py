@@ -3,8 +3,8 @@ import sys
 import pygame
 
 from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, Button
-from keratin.container import GridContainer
 from keratin.entry import Entry
+from keratin.grid import GridContainer
 from keratin.label import Label
 from keratin.style import StyleManager
 from keratin.widget import ALIGN_LEFT, ALIGN_TOP
@@ -61,21 +61,21 @@ root = sm.new(GridContainer)(
     h_align=ALIGN_LEFT, v_align=ALIGN_TOP,
     min_size=(screen.width, screen.height),
 )
-panel_kw = dict(spacing=8, h_align=ALIGN_LEFT, v_align=ALIGN_TOP, growth_rate=1, shrink_rate=1, min_size=(240, 220))
-menu = sm.new(GridContainer, '.panel.main-menu', root, location=(0, 1))(360, 360, **panel_kw)
-tray = sm.new(GridContainer, '.panel.tray', root, location=(1, 1))(360, 360, **panel_kw)
+panel_kw = {'spacing': 8, 'h_align': ALIGN_LEFT, 'v_align': ALIGN_TOP, 'growth_rate': 1, 'shrink_rate': 1, 'min_size': (240, 220)}
+menu = sm.new(GridContainer, '.panel.main-menu', root, column=0, row=1)(360, 360, **panel_kw)
+tray = sm.new(GridContainer, '.panel.tray', root, column=1, row=1)(360, 360, **panel_kw)
 
-sm.new(Label, '.title', parent=root, location=(0, 0))('StyleManager')
-sm.new(Label, parent=root, location=(1, 0))('Tags follow the widget. Parent rules do not.')
-sm.new(Label, parent=menu, location=(0, 0))('Name')
-sm.new(Entry, parent=menu, location=(0, 1))(
+sm.new(Label, '.title', parent=root, column=0, row=0)('StyleManager')
+sm.new(Label, parent=root, column=1, row=0)('Tags follow the widget. Parent rules do not.')
+sm.new(Label, parent=menu, column=0, row=0)('Name')
+sm.new(Entry, parent=menu, column=0, row=1)(
     text='Ada',
     on_submit=lambda text: print(f'Name submitted: {text}'),
 )
-sm.new(Button, '.positive', menu, location=(0, 2))('Keep', lambda event: print('Keep clicked'))
-sample = sm.new(Button, '.negative', menu, location=(0, 3))('Sample', lambda event: print('Sample clicked'))
-sm.new(Button, '#save', menu, location=(0, 4))('Save', lambda event: print('Save clicked'))
-sm.new(Label, parent=tray, location=(0, 0))('Tray')
+sm.new(Button, '.positive', menu, column=0, row=2)('Keep', lambda event: print('Keep clicked'))
+sample = sm.new(Button, '.negative', menu, column=0, row=3)('Sample', lambda event: print('Sample clicked'))
+sm.new(Button, '#save', menu, column=0, row=4)('Save', lambda event: print('Save clicked'))
+sm.new(Label, parent=tray, column=0, row=0)('Tray')
 
 
 def toggle_tag(_event):
@@ -95,17 +95,17 @@ def move_sample(_event):
     """Reparent Sample so ancestor selectors match the other panel."""
     if sample.parent is menu:
         menu.remove(sample)
-        tray.add(sample, (0, 1))
+        tray.add(sample, column=0, row=1)
         place = 'tray'
     else:
         tray.remove(sample)
-        menu.add(sample, (0, 3))
+        menu.add(sample, column=0, row=3)
         place = 'menu'
     print(f'Sample in {place}, padding {sample.padding}, radius {sample.border_radius}')
 
 
-sm.new(Button, parent=root, location=(0, 2))('Toggle tag', toggle_tag)
-sm.new(Button, parent=root, location=(1, 2))('Move sample', move_sample)
+sm.new(Button, parent=root, column=0, row=2)('Toggle tag', toggle_tag)
+sm.new(Button, parent=root, column=1, row=2)('Move sample', move_sample)
 
 clock = pygame.time.Clock()
 
