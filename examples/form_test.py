@@ -2,58 +2,65 @@ import sys
 
 import pygame
 
-from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, Button
+from keratin.background import Background, ColorLayer, ImageLayer, fill
+from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, Button, ButtonContainer
 from keratin.entry import Entry
 from keratin.grid import GridContainer
 from keratin.label import Label
 from keratin.widget import ALIGN_CENTER, ALIGN_LEFT, Widget
 
 # Click a field or press Tab to move focus. Type, then Enter to submit.
-# Submit is a string button; Widget is a button whose content is another
-# widget. The circle keeps its color only where bg_image is opaque.
+# Submit is a text button. Widget is a ButtonContainer around another widget.
+# The circle keeps its color only where the image layer is opaque.
+# Font family and size are set on the grid and inherited by the fields.
 
 pygame.init()
 screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
 pygame.display.set_caption('keratin form')
 
-grid = GridContainer(screen.width, screen.height, spacing=12, padding=16, bg_color='white')
-font = pygame.font.SysFont('dejavusans', 24)
-field = {'growth_rate': (1, 0), 'border_radius': 8, 'padding': (8, 6)}
+grid = GridContainer(
+    screen.width, screen.height,
+    spacing=12, padding=16,
+    background=fill('white'),
+    font_family='dejavusans', font_size=24,
+)
+field = {
+    'growth_rate': (1, 0),
+    'padding': (8, 6),
+    'background': fill((32, 32, 32), radius=8),
+}
 
 
 def caption(text: str) -> Label:
-    return Label(text, font, (40, 40, 40), text_align=(ALIGN_LEFT, ALIGN_CENTER))
+    return Label(text, (40, 40, 40), text_align=(ALIGN_LEFT, ALIGN_CENTER))
 
 
-name = Entry(font, 'Ada', on_submit=lambda text: print(f'Name submitted: {text}'), **field)
-note = Entry(font, 'hello', on_submit=lambda text: print(f'Note submitted: {text}'), **field)
+name = Entry('Ada', on_submit=lambda text: print(f'Name submitted: {text}'), **field)
+note = Entry('hello', on_submit=lambda text: print(f'Note submitted: {text}'), **field)
 
 submit = Button(
     'Submit',
     lambda event: print(f'Submit clicked: {name.text!r} / {note.text!r}'),
-    font=font,
     color='white',
-    border_radius=10,
     padding=(12, 8),
     growth_rate=(1, 0),
-    bg_colors={
-        BUTTON_NORMAL: (36, 99, 186),
-        BUTTON_HOVER: (48, 120, 214),
-        BUTTON_PRESSED: (24, 74, 148),
+    backgrounds={
+        BUTTON_NORMAL: fill((36, 99, 186), radius=10),
+        BUTTON_HOVER: fill((48, 120, 214), radius=10),
+        BUTTON_PRESSED: fill((24, 74, 148), radius=10),
     },
 )
 
-mark = Label('Widget', font, (24, 24, 24), text_align=(ALIGN_CENTER, ALIGN_CENTER))
-widget_button = Button(
+mark = Label('Widget', (24, 24, 24), text_align=(ALIGN_CENTER, ALIGN_CENTER))
+widget_button = ButtonContainer(
     mark,
     lambda event: print('Widget button clicked'),
-    border_radius=10,
     padding=8,
     growth_rate=(1, 0),
-    bg_colors={
-        BUTTON_NORMAL: (255, 196, 64),
-        BUTTON_HOVER: (255, 214, 110),
-        BUTTON_PRESSED: (230, 160, 32),
+    backgrounds={
+        BUTTON_NORMAL: fill((255, 196, 64), radius=10),
+        BUTTON_HOVER: fill((255, 214, 110), radius=10),
+        BUTTON_PRESSED: fill((230, 160, 32), radius=10),
     },
 )
 
@@ -67,9 +74,10 @@ pygame.draw.circle(
 )
 badge = Widget(
     rect=pygame.FRect(0, 0, badge_size, badge_size),
-    bg_color=(20, 140, 190),
-    bg_image=badge_image,
-    bg_mask=True,
+    background=Background(
+        ColorLayer((20, 140, 190)),
+        ImageLayer(badge_image, mask=True),
+    ),
     min_size=(badge_size, badge_size),
     max_size=(badge_size, badge_size),
 )

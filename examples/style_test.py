@@ -2,7 +2,8 @@ import sys
 
 import pygame
 
-from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, Button
+from keratin.background import fill
+from keratin.button import Button
 from keratin.entry import Entry
 from keratin.grid import GridContainer
 from keratin.label import Label
@@ -17,34 +18,29 @@ pygame.init()
 screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
 pygame.display.set_caption('keratin styles')
 
-font = pygame.font.SysFont('dejavusans', 22)
-title_font = pygame.font.SysFont('dejavusans', 28)
-button_colors = {
-    BUTTON_NORMAL: (255, 255, 255),
-    BUTTON_HOVER: (226, 232, 242),
-    BUTTON_PRESSED: (196, 208, 224),
-}
+WHITE = (255, 255, 255)
+HOVER = (226, 232, 242)
+PRESSED = (196, 208, 224)
 
 sm = StyleManager()
-sm.add('label', font=font, color=(40, 40, 40))
-sm.add('.title', font=title_font, color=(20, 24, 32))
-sm.add('.panel', padding=16, border_radius=12)
-sm.add('.main-menu', bg_color=(226, 232, 242))
-sm.add('.tray', bg_color=(244, 236, 226))
+# Family and size on the root cascade to every label, entry, and button.
+sm.add('label', color=(40, 40, 40))
+sm.add('.title', font_size=28, font_weight=700, outline_width=1, outline_color=(255, 255, 255), color=(20, 24, 32))
+sm.add('.panel', padding=16)
+sm.add('.main-menu', background=fill((226, 232, 242), radius=12))
+sm.add('.tray', background=fill((244, 236, 226), radius=12))
 # Direct labels only, so a button's own text is not treated as a caption.
 sm.add('.main-menu > label', color=(70, 84, 120))
 sm.add('.tray > label', color=(120, 84, 48))
-sm.add(
-    'button',
-    font=font,
-    color=(32, 36, 44),
-    padding=8,
-    border_radius=6,
-    bg_color=button_colors[BUTTON_NORMAL],
-    bg_colors=button_colors,
-)
-sm.add('.main-menu button', padding=12, border_radius=10, min_width=220)
-sm.add('.tray button', padding=4, border_radius=0, min_width=140)
+sm.add('button', color=(32, 36, 44), padding=8, background=fill(WHITE, radius=6))
+sm.add('button:hover', background=fill(HOVER, radius=6))
+sm.add('button:pressed', background=fill(PRESSED, radius=6))
+sm.add('.main-menu button', padding=12, min_width=220, background=fill(WHITE, radius=10))
+sm.add('.main-menu button:hover', background=fill(HOVER, radius=10))
+sm.add('.main-menu button:pressed', background=fill(PRESSED, radius=10))
+sm.add('.tray button', padding=4, min_width=140, background=fill(WHITE, radius=0))
+sm.add('.tray button:hover', background=fill(HOVER, radius=0))
+sm.add('.tray button:pressed', background=fill(PRESSED, radius=0))
 sm.add('.negative', color=(176, 32, 48))
 sm.add('.positive', color=(16, 120, 72))
 sm.add('#save', color=(20, 72, 160))
@@ -53,11 +49,12 @@ sm.add('button label', color=(32, 36, 44))
 sm.add('.negative label', color=(176, 32, 48))
 sm.add('.positive label', color=(16, 120, 72))
 sm.add('#save label', color=(20, 72, 160))
-sm.add('entry', font=font, color=(24, 28, 36), padding=(8, 6), border_radius=8, bg_color=(255, 255, 255))
+sm.add('entry', color=(24, 28, 36), padding=(8, 6), background=fill((255, 255, 255), radius=8))
 
 root = sm.new(GridContainer)(
     screen.width, screen.height,
-    spacing=12, padding=16, bg_color='white',
+    spacing=12, padding=16, background=fill('white'),
+    font_family='dejavusans', font_size=22,
     h_align=ALIGN_LEFT, v_align=ALIGN_TOP,
     min_size=(screen.width, screen.height),
 )
@@ -101,7 +98,7 @@ def move_sample(_event):
         tray.remove(sample)
         menu.add(sample, column=0, row=3)
         place = 'menu'
-    print(f'Sample in {place}, padding {sample.padding}, radius {sample.border_radius}')
+    print(f'Sample in {place}, padding {sample.padding}, radius {sample.background.radius}')
 
 
 sm.new(Button, parent=root, column=0, row=2)('Toggle tag', toggle_tag)

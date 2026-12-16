@@ -4,13 +4,13 @@ Selectors are parsed with ``cssselect``. A type name matches a widget class
 and its subclasses, case-insensitively, and a ``PascalCase`` name also matches
 its hyphenated form (``grid-container`` matches ``GridContainer``). CSS classes
 are tags: ``.menu`` matches a widget whose ``tags`` contain ``menu``. ``#save``
-matches ``css_id``. ``:not()`` and the combinators `` `` (descendant), ``>``,
-``+``, and ``~`` are supported.
+matches ``css_id``. ``:not()``, ``:hover``, and ``:pressed`` are supported,
+along with the combinators `` `` (descendant), ``>``, ``+``, and ``~``.
+``:hover`` and ``:pressed`` match a button while it is in that state.
 
 When several rules set the same property, the one with the higher CSS
 specificity wins. Equal specificity keeps the later rule. Properties passed
-directly to :meth:`StyleManager.new` or :meth:`StyleManager.new_child` stay
-as the caller set them.
+straight to the widget constructor stay as the caller set them.
 """
 
 import inspect
@@ -38,7 +38,9 @@ if typing.TYPE_CHECKING:
 
 _COMBINATORS = (' ', '>', '+', '~')
 _KEBAB = re.compile(r'(?<=[a-z0-9])(?=[A-Z])')
-_Tree = Element | Class | Hash | CombinedSelector | Negation
+# Same values as ButtonState. Kept here so style matching does not import button.
+_STATE_PSEUDOS = {'hover': 1, 'pressed': 2}
+_Tree = Element | Class | Hash | CombinedSelector | Negation | Pseudo
 
 
 class TagSet(MutableSet[str]):
@@ -164,11 +166,17 @@ def _validate(tree: object) -> None:
         if tree.namespace not in (None, '*'):
             raise ValueError('namespaces are not supported in selectors')
         return
-    if isinstance(tree, (Pseudo, Function, Attrib)):
+    if isinstance(tree, Pseudo):
+        if tree.ident not in _STATE_PSEUDOS:
+            supported = ', '.join(f':{name}' for name in _STATE_PSEUDOS)
+            raise ValueError(f'unsupported pseudo-class :{tree.ident}; supported are {supported}')
+        _validate(tree.selector)
+        return
+    if isinstance(tree, (Function, Attrib)):
         feature = type(tree).__name__.lower()
         raise ValueError(
             f'unsupported selector feature ({feature}); use type names, tags, ids, '
-            ':not(), and the combinators " ", ">", "+", "~"'
+            ':not(), :hover, :pressed, and the combinators " ", ">", "+", "~"'
         )
     raise ValueError(f'unsupported selector {tree!r}')
 
@@ -245,7 +253,16 @@ def matches(tree: object, node: 'Widget | _Subject') -> bool:
         if tree.element is None:
             return True
         return tree.element.lower() in _names_of(node)
+    if isinstance(tree, Pseudo):
+        return _in_pseudo_state(tree.ident, node) and matches(tree.selector, node)
     return False
+
+
+def _in_pseudo_state(ident: str, node: 'Widget | _Subject') -> bool:
+    """Whether ``node`` is a button currently in the ``:hover`` or ``:pressed`` state."""
+    if isinstance(node, _Subject):
+        return False
+    return getattr(node, 'state', 0) == _STATE_PSEUDOS[ident]
 
 
 def _matches_combined(tree: CombinedSelector, node: 'Widget | _Subject') -> bool:
@@ -296,25 +313,9 @@ def _missing_required(cls: type, args: tuple, kwargs: dict) -> set[str]:
     return missing
 
 
-def _needs_text_font(cls: type, args: tuple, kwargs: dict) -> bool:
-    """Whether ``cls`` will build a ``Label`` and still needs ``font``."""
-    from .button import Button
-    if not issubclass(cls, Button) or 'font' in kwargs:
-        return False
-    if 'content' in kwargs:
-        content = kwargs['content']
-    elif args:
-        content = args[0]
-    else:
-        content = None
-    return isinstance(content, str)
-
-
 def _injected_kwargs(cls: type, args: tuple, kwargs: dict, styles: Mapping[str, object]) -> dict:
     """Style values required to construct ``cls`` and absent from the call."""
     missing = _missing_required(cls, args, kwargs)
-    if _needs_text_font(cls, args, kwargs):
-        missing.add('font')
     return {
         name: styles[name]
         for name in missing
@@ -329,8 +330,7 @@ class StyleManager:
     another parent, or changing its tags or id, matches the rules again and
     writes the winning properties. Properties the caller passed in are not
     overwritten. When a rule stops matching, the property returns to the value
-    it had before the stylesheet set it. ``font`` on a text button has no such
-    earlier value, so the last font stays if every font rule stops matching.
+    it had before the stylesheet set it.
 
     ``subject`` is the new widget's own simple selector: tags (``.menu``), an
     id (``#save``), and optionally a type (``button.negative``). Pass ``""``
@@ -340,10 +340,10 @@ class StyleManager:
     ::
 
         sm = StyleManager()
-        sm.add('.main-menu button', font=font, padding=10)
+        sm.add('.main-menu button', font_size=22, padding=10)
         sm.add('.negative', color='red')
-        menu = sm.new(GridContainer, '.main-menu', 800, 600)
-        button = sm.new_child(Button, '.negative', menu, 'Cancel', command, column=0, row=0)
+        menu = sm.new(GridContainer, '.main-menu')(800, 600)
+        button = sm.new(Button, '.negative', menu, column=0, row=0)('Cancel', command)
         button.color, button.padding  # 'red', (10, 10)
     """
 
@@ -356,7 +356,7 @@ class StyleManager:
         """Append a rule and restyle widgets already using this manager.
 
         ``declarations`` are widget attribute names, such as ``padding`` or
-        ``font``. A single number for ``padding`` is still normalized by the
+        ``font_size``. A single number for ``padding`` is still normalized by the
         widget to ``(padding, padding)``.
 
         Raises:

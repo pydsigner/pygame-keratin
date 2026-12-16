@@ -1,138 +1,95 @@
+"""Clickable widgets.
+
+:class:`ButtonContainer` holds one child and paints a background for the
+normal, hover, and pressed states. It does not pack or grid that child: the
+child sits in the padded area, and the button sizes itself around the child
+until a parent assigns a rectangle.
+
+:class:`Button` is that container with a single :class:`~keratin.label.Label`,
+for the common case of a text label.
+"""
+
 import typing
 
 import pygame
 
+from .background import Background, fill
+from .container import Container
 from .label import Label
-from .widget import DIRTY_LAYOUT, DIRTY_NONE, Widget
+from .widget import (
+    ALIGN_LEFT,
+    ALIGN_TOP,
+    DIRTY_CONTENT,
+    DIRTY_LAYOUT,
+    AlignHorizontal,
+    AlignVertical,
+    Widget,
+)
 
-BUTTON_NORMAL = 0
-BUTTON_HOVER = 1
-BUTTON_PRESSED = 2
 ButtonState = typing.Literal[0, 1, 2]
-
-# Label arguments that are not also Widget arguments. Pulled out of **kw when
-# a string content is turned into a Label; left alone for Widget content so
-# unexpected names still fail in Widget.__init__.
-_LABEL_KW = ('color', 'text_align')
+BUTTON_NORMAL: ButtonState = 0
+BUTTON_HOVER: ButtonState = 1
+BUTTON_PRESSED: ButtonState = 2
 
 
-class Button(Widget):
-    """Clickable widget that paints a state background behind one child.
+def _state_backgrounds(
+        value: typing.Mapping[ButtonState, Background] | None,
+) -> dict[ButtonState, Background]:
+    backgrounds: dict[ButtonState, Background] = {
+        BUTTON_NORMAL: fill((128, 128, 128)),
+        BUTTON_HOVER: fill((96, 96, 96)),
+        BUTTON_PRESSED: fill((64, 64, 64)),
+    }
+    if not value:
+        return backgrounds
+    for state, background in value.items():
+        if not isinstance(background, Background):
+            raise TypeError(f'background for state {state} must be a Background')
+        backgrounds[state] = background
+    return backgrounds
 
-    ``content`` is a ``Widget``, or a string. A string becomes a ``Label``
-    stored on ``content``. That label's ``font`` is required in ``kw``;
-    ``color`` and ``text_align`` are optional and are forwarded to the label.
-    Every other keyword is a ``Widget`` argument for the button itself.
 
-    The button sizes itself around ``content`` unless ``rect`` is given. Later
-    rectangle changes place ``content`` in the padded inner area.
+class ButtonContainer(Container):
+    """Button that displays one child widget.
 
-    ``font``, ``color``, and ``text_align`` read and write those attributes on
-    a label built from string ``content``, so a stylesheet can target the button.
+    ``backgrounds`` maps ``BUTTON_NORMAL``, ``BUTTON_HOVER``, and
+    ``BUTTON_PRESSED`` to the background shown in that state. Omitted states
+    keep the gray defaults. A stylesheet can override those with ``:hover``
+    and ``:pressed`` instead of filling this map. ``command`` is called with
+    the mouse-up event when a press is released over the button.
     """
 
-    content: Widget
-
     def __init__(self,
-                 content: str | Widget,
+                 content: Widget,
                  command: typing.Callable[[pygame.event.Event], None],
-                 bg_colors: dict[ButtonState, pygame.typing.ColorLike] | None = None,
-                 bg_images: dict[ButtonState, pygame.Surface | None] | None = None,
+                 backgrounds: typing.Mapping[ButtonState, Background] | None = None,
                  **kw):
-        """Create a button.
-
-        Args:
-            content: Child widget, or text used to build a ``Label``.
-            command: Called with the mouse-up event when a press is released.
-            bg_colors: Overrides for the normal, hover, and pressed fills.
-            bg_images: Overrides for the normal, hover, and pressed images.
-            **kw: ``Widget`` arguments for this button. When ``content`` is a
-                string, ``font`` is required and is given to the label, along
-                with ``color`` and ``text_align`` if present.
-
-        Raises:
-            TypeError: If ``content`` is not a string or widget, if a string
-                is given without ``font``, or if ``kw`` contains an unknown name.
-        """
-        label_kw = self._label_kwargs(content, kw)
-        super().__init__(**kw)
-        if label_kw is not None:
-            if hasattr(self, '_rect'):
-                wrap_w = self.rect.w - self.padding[0] * 2
-                wrap_h = self.rect.h - self.padding[1] * 2
-            else:
-                wrap_w = self.max_width - self.padding[0] * 2
-                wrap_h = self.max_height - self.padding[1] * 2
-            content = Label(
-                label_kw.pop('text'),
-                label_kw.pop('font'),
-                max_width=max(0, wrap_w),
-                max_height=max(0, wrap_h),
-                **label_kw,
-            )
-        self.content = content
-        self.content.parent = self
+        given_rect = kw.pop('rect', None)
+        super().__init__(0, 0, **kw)
+        self.add(content)
         self.command = command
         self.event_handlers[pygame.MOUSEBUTTONDOWN] = self.on_click
         self.event_handlers[pygame.MOUSEMOTION] = self.on_mouse_move
         self.event_handlers[pygame.MOUSEBUTTONUP] = self.on_mouse_release
-        self.bg_colors: dict[ButtonState, pygame.typing.ColorLike] = {
-            BUTTON_NORMAL: (128, 128, 128),
-            BUTTON_HOVER: (96, 96, 96),
-            BUTTON_PRESSED: (64, 64, 64),
-        }
-        if bg_colors:
-            self.bg_colors.update(bg_colors)
-        self.bg_images: dict[ButtonState, pygame.Surface | None] = {
-            BUTTON_NORMAL: None,
-            BUTTON_HOVER: None,
-            BUTTON_PRESSED: None,
-        }
-        if bg_images:
-            self.bg_images.update(bg_images)
+        self.backgrounds = _state_backgrounds(backgrounds)
         self.state = BUTTON_NORMAL
-        if hasattr(self, '_rect'):
-            self._place_content()
-        else:
+        if given_rect is None:
             self._fit_to_content()
-
-    @classmethod
-    def _label_kwargs(cls, content: str | Widget, kw: dict) -> dict | None:
-        """Take label arguments out of ``kw`` when ``content`` is text.
-
-        Returns the arguments for ``Label``, or ``None`` when ``content`` is
-        already a widget. ``kw`` is mutated so the remaining names can be
-        passed to ``Widget``.
-        """
-        if isinstance(content, str):
-            try:
-                font = kw.pop('font')
-            except KeyError:
-                raise TypeError(
-                    f"{cls.__name__}.__init__() missing required keyword argument 'font'"
-                ) from None
-            label_kw = {'text': content, 'font': font}
-            for name in _LABEL_KW:
-                if name in kw:
-                    label_kw[name] = kw.pop(name)
-            return label_kw
-        if isinstance(content, Widget):
-            return None
-        raise TypeError('content must be a str or Widget')
+        else:
+            self.rect = given_rect
 
     @Widget.rect.setter
     def rect(self, value: pygame.FRect):
-        Widget.rect.fset(self, value)
-        if hasattr(self, 'content'):
+        self._assign_rect(value)
+        if getattr(self, 'children', None):
             self._place_content()
 
-    def _fit_to_content(self):
-        """Size the button around ``content``, keeping the current origin.
+    def _child(self) -> Widget:
+        return next(iter(self.children))
 
-        The result is clamped to the button's minimum and maximum size.
-        Setting ``rect`` also places ``content`` in the inner area.
-        """
-        content = self.content
+    def _fit_to_content(self) -> None:
+        """Size the button around its child, keeping the current origin."""
+        content = self._child()
         if hasattr(content, '_rect'):
             content_w, content_h = content.rect.size
         else:
@@ -145,61 +102,44 @@ class Button(Widget):
             x, y = 0, 0
         self.rect = pygame.FRect(x, y, width, height)
 
-    def _place_content(self):
-        """Set ``content.rect`` to the area inside ``padding``."""
-        self.content.rect = pygame.FRect(
+    def _place_content(self) -> None:
+        """Move the child into the area inside ``padding``."""
+        self._child().rect = pygame.FRect(
             self.padding[0],
             self.padding[1],
             max(0, self.rect.w - self.padding[0] * 2),
             max(0, self.rect.h - self.padding[1] * 2),
         )
 
-    def iter_style_children(self) -> typing.Iterator[Widget]:
-        """Yield ``content`` so selectors can match the button's label."""
-        content = getattr(self, 'content', None)
-        if isinstance(content, Widget):
-            yield content
-
     @property
-    def font(self) -> pygame.font.Font:
-        """Font of the label built from string ``content``.
+    def backgrounds(self) -> dict[ButtonState, Background]:
+        """Background used for each button state."""
+        return self._backgrounds
+    @backgrounds.setter
+    def backgrounds(self, value: typing.Mapping[ButtonState, Background]):
+        self._backgrounds = _state_backgrounds(value)
+        if hasattr(self, '_state'):
+            self._show_state()
 
-        Setting it redraws that label and resizes the button around it.
+    def _show_state(self) -> None:
+        """Paint the background for the current state, then reapply styles.
+
+        ``button:hover`` and ``button:pressed`` rules override this fallback.
         """
-        return self.content.font
-    @font.setter
-    def font(self, value: pygame.font.Font):
-        self.content.font = value
-        self._fit_to_content()
-
-    @property
-    def color(self) -> pygame.typing.ColorLike:
-        """Text color of the label built from string ``content``."""
-        return self.content.color
-    @color.setter
-    def color(self, value: pygame.typing.ColorLike):
-        self.content.color = value
-
-    @property
-    def text_align(self):
-        """Alignment of the label built from string ``content``."""
-        return self.content.text_align
-    @text_align.setter
-    def text_align(self, value):
-        self.content.text_align = value
+        self.background = self._backgrounds[self._state]
+        if self.style_manager is not None:
+            self.restyle_affected()
 
     @property
     def state(self) -> ButtonState:
-        """``BUTTON_NORMAL``, ``BUTTON_HOVER``, or ``BUTTON_PRESSED``.
-
-        Setting this applies the matching background color and image.
-        """
+        """``BUTTON_NORMAL``, ``BUTTON_HOVER``, or ``BUTTON_PRESSED``."""
         return self._state
     @state.setter
     def state(self, value: ButtonState):
+        if getattr(self, '_state', None) == value:
+            return
         self._state: ButtonState = value
-        self.bg_color = self.bg_colors[value]
-        self.bg_image = self.bg_images[value]
+        self._show_state()
 
     def on_mouse_move(self, event: pygame.event.Event, received: bool) -> bool:
         """Track hover unless a press is already in progress. Never consumes the event."""
@@ -226,46 +166,89 @@ class Button(Widget):
             return True
         return False
 
-    def draw(self):
-        """Draw the button background, then blit ``content`` onto it."""
-        if not self.visible or self.dirty == DIRTY_NONE:
-            return
-        super().draw()
-        self.content.draw()
-        self.image.blit(self.content.image, self.content.rect)
-
     def update(self, dt: float):
-        """Update ``content`` and, when layout is dirty, size the button around it."""
-        self.content.update(dt)
+        """Update the child and, when layout is dirty, size the button around it."""
+        super().update(dt)
+        if not self.children:
+            return
         if self.dirty == DIRTY_LAYOUT:
             self._fit_to_content()
+        elif self.dirty == DIRTY_CONTENT:
+            self._place_content()
 
     def handle_event(self, event: pygame.event.Event, received: bool) -> bool:
-        """Offer ``event`` to ``content``, then to this button's handlers.
-
-        A child that consumes the event is visible to the button handlers as
-        ``received``. Returns whether the child or a button handler consumed it.
-        """
+        """Offer ``event`` to the child, then to this button's handlers."""
         if not self.visible:
             return False
-        if self.content.handle_event(event, received):
-            received = True
+        received = super().handle_event(event, received)
         handler = self.event_handlers.get(event.type)
         if handler is not None:
             return bool(handler(event, received)) or received
         return received
 
 
+class Button(ButtonContainer):
+    """Button whose child is a label built from ``text``.
+
+    ``color`` and ``text_align`` belong to that label. Font fields set here,
+    or inherited from a parent, decide how the label is drawn.
+    """
+
+    def __init__(self,
+                 text: str,
+                 command: typing.Callable[[pygame.event.Event], None],
+                 *,
+                 color: pygame.typing.ColorLike = (255, 255, 255),
+                 text_align: tuple[AlignHorizontal, AlignVertical] = (ALIGN_LEFT, ALIGN_TOP),
+                 **kw):
+        super().__init__(Label(text, color, text_align=text_align), command, **kw)
+
+    def _label(self) -> Label:
+        child = self._child()
+        if not isinstance(child, Label):
+            raise TypeError('Button content is not a label')
+        return child
+
+    @property
+    def text(self) -> str:
+        """Label text."""
+        return self._label().text
+    @text.setter
+    def text(self, value: str):
+        self._label().text = value
+        self.dirty = DIRTY_LAYOUT
+
+    @property
+    def color(self) -> pygame.typing.ColorLike:
+        """Label color."""
+        return self._label().color
+    @color.setter
+    def color(self, value: pygame.typing.ColorLike):
+        self._label().color = value
+
+    @property
+    def text_align(self) -> tuple[AlignHorizontal, AlignVertical]:
+        """Label alignment."""
+        return self._label().text_align
+    @text_align.setter
+    def text_align(self, value: tuple[AlignHorizontal, AlignVertical]):
+        self._label().text_align = value
+
+
 class RadioGroup[T: Button]:
+    """Set of radio buttons, of which at most one is pressed."""
+
     def __init__(self, on_select: typing.Callable[[T | None], None] | None = None):
         self.on_select = on_select
         self.buttons: set[T] = set()
         self.selected: T | None = None
 
     def add_button(self, button: T):
+        """Register ``button`` so it can be selected."""
         self.buttons.add(button)
 
     def select_button(self, button: T | None):
+        """Press ``button`` and release the previous selection."""
         if button is self.selected:
             return
         if self.selected is not None:
@@ -281,17 +264,15 @@ class RadioButton(Button):
     """A ``Button`` that selects itself in a ``RadioGroup`` when clicked."""
 
     def __init__(self,
-                 content: str | Widget,
+                 text: str,
                  group: RadioGroup,
                  command: typing.Callable[[pygame.event.Event], None] | None = None,
                  **kw):
         """Create a radio button and register it with ``group``.
 
-        ``command`` runs after the group selects this button. ``kw`` is the
-        same set accepted by ``Button``, including ``font`` when ``content``
-        is a string.
+        ``command`` runs after the group selects this button.
         """
-        super().__init__(content, self.on_click_command, **kw)
+        super().__init__(text, self.on_click_command, **kw)
         self.group = group
         self.group.add_button(self)
         self.user_command = command

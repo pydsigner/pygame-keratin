@@ -78,19 +78,6 @@ class Container[T = _ChildLocation](Widget):
         for child in list(self.children):
             child.defocus()
 
-    def defocus_except(self, keep: Widget) -> None:
-        """Defocus every descendant except ``keep``, then tell our parent.
-
-        ``keep`` is the widget that is taking focus, or an ancestor of it.
-        Parent containers repeat the same exclusion so the rest of the tree
-        loses focus.
-        """
-        for child in list(self.children):
-            if child is not keep:
-                child.defocus()
-        if self.parent is not None:
-            self.parent.defocus_except(self)
-
     def _defocus_descendants(self) -> None:
         for child in list(self.children):
             child.defocus()

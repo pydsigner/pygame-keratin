@@ -1,6 +1,7 @@
 
 import pygame
 
+from .font import render_text, widget_font
 from .widget import (
     ALIGN_BOTTOM,
     ALIGN_CENTER,
@@ -17,34 +18,40 @@ from .widget import (
 
 
 class Label(Widget):
+    """Text drawn with the cascaded font fields.
+
+    ``font_family``, ``font_size``, ``font_weight``, ``font_italic``,
+    ``outline_color``, and ``outline_width`` come from this label when set,
+    and otherwise from its parents.
+    """
+
     def __init__(self,
                  text: str,
-                 font: pygame.font.Font,
                  color: pygame.typing.ColorLike = (255, 255, 255),
                  *,
                  text_align: tuple[AlignHorizontal, AlignVertical] = (ALIGN_LEFT, ALIGN_TOP),
                  **kw):
         super().__init__(**kw)
-        self._font = font
         self._text = text
         self._color = color
         self._text_align = text_align
         self._render_text()
 
-    @property
-    def font(self) -> pygame.font.Font:
-        """Font used to render ``text``. Setting it rebuilds the text image."""
-        return self._font
-    @font.setter
-    def font(self, value: pygame.font.Font):
-        self._font = value
-        self._render_text()
+    def on_font_changed(self) -> None:
+        if hasattr(self, '_text'):
+            self._render_text()
 
     def _render_text(self) -> None:
         # If the text contains newlines, the image width is wraplength even
-        # when the lines themselves are shorter.
-        self.text_image = self.font.render(
-            self.text, True, self.color, wraplength=int(self.max_width - self.padding[0] * 2),
+        # when the lines themselves are shorter. The outline sits inside the
+        # returned surface, around the glyphs.
+        self.text_image = render_text(
+            widget_font(self),
+            self.text,
+            self.color,
+            outline_color=self.outline_color,
+            outline_width=self.outline_width,
+            wraplength=int(self.max_width - self.padding[0] * 2),
         )
         self.inner_rect = self.text_image.get_frect()
         self.dirty = max(self.dirty, DIRTY_CONTENT)

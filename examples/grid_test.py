@@ -2,6 +2,7 @@ import sys
 
 import pygame
 
+from keratin.background import fill
 from keratin.button import Button
 from keratin.grid import GridContainer
 
@@ -10,15 +11,18 @@ screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
 
 # Banner covers the whole top row. Tall covers two rows. Wide covers the
 # two cells under North and East. Resize the window to see the spans grow.
-grid = GridContainer(screen.width, screen.height, spacing=10, padding=10, bg_color='white')
-font = pygame.font.SysFont('dejavusans', 24)
+grid = GridContainer(
+    screen.width, screen.height,
+    spacing=10, padding=10,
+    background=fill('white'),
+    font_family='dejavusans', font_size=24,
+)
 
 
 def button(text: str, max_size: tuple[int, int]) -> Button:
     return Button(
         text,
         lambda event, text=text: print(f'{text} clicked'),
-        font=font,
         growth_rate=1.0,
         shrink_rate=1.0,
         min_size=(50, 50),

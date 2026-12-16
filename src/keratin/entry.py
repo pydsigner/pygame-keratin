@@ -2,6 +2,8 @@ import typing
 
 import pygame
 
+from .background import Background, ColorLayer
+from .font import render_text, widget_font
 from .widget import DIRTY_CONTENT, DIRTY_NONE, Widget
 
 _BLINK_SECONDS = 0.5
@@ -17,7 +19,6 @@ class Entry(Widget):
     """
 
     def __init__(self,
-                 font: pygame.font.Font,
                  text: str = '',
                  *,
                  color: pygame.typing.ColorLike = (255, 255, 255),
@@ -26,18 +27,20 @@ class Entry(Widget):
                  **kw):
         """Create a text field.
 
+        The typeface, size, weight, italic, and outline come from the font
+        fields on this entry or, when unset, from its parents.
+
         Args:
-            font: Font used to draw the text and place the caret.
             text: Initial contents. Newlines are removed.
             color: Text and caret color.
             on_change: Called with the new text after an edit.
             on_submit: Called with the text when Enter is pressed.
             **kw: ``Widget`` arguments. ``focusable`` defaults to true and
-                ``bg_color`` defaults to a dark field color.
+                ``background`` defaults to a dark field color.
         """
         kw.setdefault('focusable', True)
-        kw.setdefault('bg_color', (32, 32, 32, 255))
-        self._font = font
+        kw.setdefault('background', Background(ColorLayer((32, 32, 32, 255))))
+        super().__init__(**kw)
         self._color = color
         self._text = _single_line(text)
         self._cursor = len(self._text)
@@ -46,15 +49,13 @@ class Entry(Widget):
         self._cursor_on = True
         self.on_change = on_change
         self.on_submit = on_submit
-        self.text_image = self.font.render(self._text, True, self._color)
-        super().__init__(**kw)
+        self._auto_height = self.min_height == 0
+        self._auto_width = self.min_width == 0
+        self._render_text()
+        self._apply_font_metrics()
         self.event_handlers[pygame.MOUSEBUTTONDOWN] = self.on_click
         self.event_handlers[pygame.KEYDOWN] = self.on_key
         self.event_handlers[pygame.TEXTINPUT] = self.on_text
-        if self.min_height == 0:
-            self.min_height = self.font.get_height() + self.padding[1] * 2
-        if self.min_width == 0:
-            self.min_width = self.font.size('00000000')[0] + self.padding[0] * 2
         if not hasattr(self, '_rect'):
             self.rect = pygame.FRect(0, 0, self.min_width, self.min_height)
         self._ensure_cursor_visible()
@@ -86,14 +87,17 @@ class Entry(Widget):
         self._ensure_cursor_visible()
         self._restart_cursor()
 
-    @property
-    def font(self) -> pygame.font.Font:
-        """Font used to draw the text and place the caret."""
-        return self._font
-    @font.setter
-    def font(self, value: pygame.font.Font):
-        self._font = value
-        self._render_text()
+    def on_font_changed(self) -> None:
+        if hasattr(self, '_text'):
+            self._render_text()
+            self._apply_font_metrics()
+
+    def _apply_font_metrics(self) -> None:
+        font = widget_font(self)
+        if self._auto_height:
+            self.min_height = font.get_height() + self.padding[1] * 2
+        if self._auto_width:
+            self.min_width = font.size('00000000')[0] + self.padding[0] * 2
 
     @property
     def color(self) -> pygame.typing.ColorLike:
@@ -171,17 +175,25 @@ class Entry(Widget):
             return
         super().draw()
         y = self._text_y()
-        self.image.blit(self.text_image, (self.padding[0] - self._scroll, y))
+        pad = self.outline_width
+        self.image.blit(self.text_image, (self.padding[0] - self._scroll - pad, y - pad))
         if self.focused and self._cursor_on:
-            caret_x = self.padding[0] + self.font.size(self._text[:self._cursor])[0] - self._scroll
+            font = widget_font(self)
+            caret_x = self.padding[0] + font.size(self._text[:self._cursor])[0] - self._scroll
             pygame.draw.rect(
                 self.image,
                 self._color,
-                pygame.Rect(int(caret_x), int(y), 1, self.font.get_height()),
+                pygame.Rect(int(caret_x), int(y), 1, font.get_height()),
             )
 
     def _render_text(self) -> None:
-        self.text_image = self.font.render(self._text, True, self._color)
+        self.text_image = render_text(
+            widget_font(self),
+            self._text,
+            self._color,
+            outline_color=self.outline_color,
+            outline_width=self.outline_width,
+        )
         self.dirty = max(self.dirty, DIRTY_CONTENT)
 
     def _restart_cursor(self) -> None:
@@ -191,12 +203,12 @@ class Entry(Widget):
 
     def _text_y(self) -> float:
         inner_h = self.rect.h - self.padding[1] * 2
-        return self.padding[1] + max(0, (inner_h - self.font.get_height()) / 2)
+        return self.padding[1] + max(0, (inner_h - widget_font(self).get_height()) / 2)
 
     def _ensure_cursor_visible(self) -> None:
         if not hasattr(self, '_rect'):
             return
-        caret = self.font.size(self._text[:self._cursor])[0]
+        caret = widget_font(self).size(self._text[:self._cursor])[0]
         view = max(1, self.rect.w - self.padding[0] * 2)
         if caret - self._scroll > view - 1:
             self._scroll = caret - (view - 1)
@@ -209,7 +221,7 @@ class Entry(Widget):
             return 0
         previous = 0
         for index in range(1, len(self._text) + 1):
-            width = self.font.size(self._text[:index])[0]
+            width = widget_font(self).size(self._text[:index])[0]
             if target < (previous + width) / 2:
                 return index - 1
             previous = width

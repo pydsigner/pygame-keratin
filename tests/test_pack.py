@@ -5,6 +5,7 @@ os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
 
 import pygame
 
+from keratin.background import fill
 from keratin.pack import FILL_X, FILL_Y, PackContainer
 from keratin.widget import ALIGN_CENTER, ALIGN_LEFT, ALIGN_TOP, Widget
 
@@ -17,7 +18,7 @@ def _box(w: float, h: float, *, max_size: tuple[float, float] | None = None) -> 
         rect=pygame.FRect(0, 0, w, h),
         min_size=(w, h),
         max_size=max_size or (w, h),
-        bg_color=(20, 20, 20),
+        background=fill((20, 20, 20)),
     )
 
 

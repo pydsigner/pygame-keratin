@@ -2,6 +2,7 @@ import sys
 
 import pygame
 
+from keratin.background import GradientLayer, Background, fill
 from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, Button
 from keratin.pack import FILL_BOTH, FILL_X, FILL_Y, PackContainer
 from keratin.widget import ALIGN_BOTTOM, ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT, ALIGN_TOP
@@ -13,8 +14,12 @@ pygame.init()
 screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
 pygame.display.set_caption('keratin pack')
 
-pack = PackContainer(screen.width, screen.height, spacing=12, padding=16, bg_color='white')
-font = pygame.font.SysFont('dejavusans', 24)
+pack = PackContainer(
+    screen.width, screen.height,
+    spacing=12, padding=16,
+    background=Background(GradientLayer((248, 250, 252), (220, 228, 240))),
+    font_family='dejavusans', font_size=24,
+)
 
 
 def button(text: str, color: tuple[int, int, int]) -> Button:
@@ -23,13 +28,12 @@ def button(text: str, color: tuple[int, int, int]) -> Button:
     return Button(
         text,
         lambda event, text=text: print(f'{text} clicked'),
-        font=font,
         color='white',
         padding=(16, 10),
-        bg_colors={
-            BUTTON_NORMAL: color,
-            BUTTON_HOVER: hover,
-            BUTTON_PRESSED: pressed,
+        backgrounds={
+            BUTTON_NORMAL: fill(color),
+            BUTTON_HOVER: fill(hover),
+            BUTTON_PRESSED: fill(pressed),
         },
     )
 

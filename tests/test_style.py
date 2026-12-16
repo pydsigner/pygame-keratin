@@ -5,31 +5,43 @@ os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
 
 import pygame
 
-from keratin.button import Button, RadioButton, RadioGroup
-from keratin.container import Container, GridContainer
+from keratin.background import fill
+from keratin.button import (
+    BUTTON_HOVER,
+    BUTTON_NORMAL,
+    BUTTON_PRESSED,
+    Button,
+    ButtonContainer,
+    RadioButton,
+    RadioGroup,
+)
+from keratin.container import Container
+from keratin.grid import GridContainer
 from keratin.style import StyleManager
+from keratin.widget import Widget
 
 pygame.init()
-FONT = pygame.font.Font(None, 30)
-SMALL = pygame.font.Font(None, 20)
 
 
 def _noop(_event):
     return None
 
 
+def _label(button: Button):
+    return next(iter(button.children))
+
+
 def test_cascade_matches_the_sketch():
     manager = StyleManager()
-    manager.add('.main-menu button', font=FONT, padding=10)
+    manager.add('.main-menu button', font_size=22, padding=10)
     manager.add('.negative', color='red')
-    container = manager.new(GridContainer, '.main-menu', 800, 600)
-    button = manager.new_child(
-        Button, '.negative', container, 'Cancel', _noop, column=0, row=0,
-    )
+    container = manager.new(GridContainer, '.main-menu')(800, 600)
+    button = manager.new(Button, '.negative', container, column=0, row=0)('Cancel', _noop)
     assert button.color == 'red'
-    assert button.content.color == 'red'
+    assert _label(button).color == 'red'
     assert button.padding == (10, 10)
-    assert button.font is FONT
+    assert button.font_size == 22
+    assert _label(button).font_size == 22
     assert 'main-menu' in container.tags
     assert 'negative' in button.tags
 
@@ -38,14 +50,14 @@ def test_specificity_source_order_and_caller_kwargs():
     manager = StyleManager()
     manager.add('button', padding=2, color='white')
     manager.add('.negative', padding=4)
-    manager.add('.main-menu button', padding=10, font=FONT)
-    container = manager.new(GridContainer, '.main-menu', 200, 100)
-    styled = manager.new_child(Button, '.negative', container, 'No', _noop, column=0, row=0)
+    manager.add('.main-menu button', padding=10, font_size=22)
+    container = manager.new(GridContainer, '.main-menu')(200, 100)
+    styled = manager.new(Button, '.negative', container, column=0, row=0)('No', _noop)
     # (0, 1, 1) from ".main-menu button" beats (0, 1, 0) from ".negative".
     assert styled.padding == (10, 10)
-    explicit = manager.new_child(
-        Button, '.negative', container, 'Keep', _noop, padding=3, column=0, row=1,
-    )
+    explicit = manager.new(
+        Button, '.negative', container, column=0, row=1,
+    )('Keep', _noop, padding=3)
     assert explicit.padding == (3, 3)
     manager.add('.negative', padding=8)
     assert styled.padding == (10, 10)
@@ -54,93 +66,139 @@ def test_specificity_source_order_and_caller_kwargs():
 
 def test_parent_and_tag_changes_reapply_rules():
     manager = StyleManager()
-    manager.add('.main-menu button', padding=10, font=FONT)
+    manager.add('.main-menu button', padding=10, font_size=22)
     manager.add('.negative', color='red')
     manager.add('.positive', color='blue')
-    menu = manager.new(GridContainer, '.main-menu', 200, 100)
-    other = manager.new(GridContainer, '.other', 200, 100)
-    button = manager.new_child(Button, '.negative', menu, 'No', _noop, column=0, row=0)
+    menu = manager.new(GridContainer, '.main-menu')(200, 100)
+    other = manager.new(GridContainer, '.other')(200, 100)
+    button = manager.new(Button, '.negative', menu, column=0, row=0)('No', _noop)
     assert button.padding == (10, 10)
     menu.remove(button)
     other.add(button, column=0, row=0)
     assert button.padding == (0, 0)
     assert button.color == 'red'
-    assert button.font is FONT
+    assert button.font_size == 16
     button.tags.remove('negative')
     button.tags.add('positive')
     assert button.color == 'blue'
     button.tags.clear()
     assert button.color == (255, 255, 255)
-    adopted = Button('Later', _noop, font=SMALL)
+    adopted = Button('Later', _noop)
     menu.add(adopted, column=1, row=0)
     assert adopted.style_manager is manager
     assert adopted.padding == (10, 10)
-    assert adopted.content.style_manager is manager
+    assert _label(adopted).style_manager is manager
+    assert adopted.font_size == 22
 
 
 def test_child_descendant_and_sibling_combinators():
     manager = StyleManager()
-    manager.add('.menu > button', padding=7, font=FONT)
+    manager.add('.menu > button', padding=7, font_size=22)
     manager.add('.menu label', color='purple')
-    manager.add('.first + button', bg_color='green')
-    menu = manager.new(Container, '.menu', 300, 200)
-    direct = manager.new_child(Button, '.first', menu, 'Top', _noop)
-    second = manager.new_child(Button, '', menu, 'Next', _noop)
-    nested = manager.new(Container, '', 100, 80)
+    manager.add('.first + button', background=fill('green'))
+    menu = manager.new(Container, '.menu')(300, 200)
+    direct = manager.new(Button, '.first', menu)('Top', _noop)
+    second = manager.new(Button, '', menu)('Next', _noop)
+    nested = manager.new(Container, '')(100, 80)
     menu.add(nested)
-    buried = manager.new_child(Button, '', nested, 'Deep', _noop, font=SMALL)
+    buried = manager.new(Button, '', nested)('Deep', _noop)
     assert direct.padding == (7, 7)
     assert buried.padding == (0, 0)
     assert buried.color == 'purple'
-    assert direct.content.color == 'purple'
-    assert second.bg_color == 'green'
-    assert direct.bg_color != 'green'
+    assert _label(direct).color == 'purple'
+    assert second.background == fill('green')
+    assert direct.background != fill('green')
 
 
 def test_type_names_ids_and_not():
     manager = StyleManager()
     manager.add('grid-container', padding=6)
-    manager.add('button:not(.negative)', color='black', font=SMALL)
-    manager.add('#save', padding=5, font=FONT)
-    grid = manager.new(GridContainer, '', 120, 80)
+    manager.add('button:not(.negative)', color='black', font_size=18)
+    manager.add('#save', padding=5, font_size=22)
+    grid = manager.new(GridContainer, '')(120, 80)
     assert grid.padding == (6, 6)
     group = RadioGroup()
-    radio = manager.new(RadioButton, '.negative', 'A', group, font=FONT)
-    plain = manager.new(Button, '#save', 'Save', _noop)
+    radio = manager.new(RadioButton, '.negative')('A', group)
+    plain = manager.new(Button, '#save')('Save', _noop)
     assert radio.padding == (0, 0)
     assert radio.color == (255, 255, 255)
     assert plain.css_id == 'save'
     assert plain.padding == (5, 5)
     assert plain.color == 'black'
+    assert plain.font_size == 22
     plain.css_id = 'other'
     assert plain.padding == (0, 0)
+    assert plain.font_size == 18
 
 
 def test_rejected_selectors_and_properties():
     manager = StyleManager()
     try:
-        manager.add('button:hover', padding=1)
+        manager.add('button:focus', padding=1)
     except ValueError:
         pass
     else:
-        raise AssertionError('expected :hover to be rejected')
+        raise AssertionError('expected :focus to be rejected')
     try:
-        manager.new(GridContainer, '.menu button', 10, 10)
+        manager.new(GridContainer, '.menu button')(10, 10)
     except ValueError:
         pass
     else:
         raise AssertionError('expected a combinator subject to be rejected')
-    menu = manager.new(GridContainer, '.menu', 40, 40)
+    menu = manager.new(GridContainer, '.menu')(40, 40)
+    made = manager.new(Button, '.negative', menu, column=0, row=0)('X', _noop)
+    assert made.text == 'X'
     try:
-        manager.new_child(Button, '.negative', menu, 'X', _noop, column=0, row=0)
-    except TypeError:
-        pass
-    else:
-        raise AssertionError('expected a missing font to be reported')
-    manager.add('.negative', colour='red', font=FONT)
-    try:
-        manager.new_child(Button, '.negative', menu, 'X', _noop, column=0, row=0)
+        manager.add('.negative', colour='red')
     except AttributeError:
         pass
     else:
         raise AssertionError('expected an unknown style property to be reported')
+
+
+def test_hover_and_pressed_rules_replace_the_state_dict():
+    manager = StyleManager()
+    manager.add('button', background=fill('white'), padding=4)
+    manager.add('button:hover', background=fill('blue'))
+    manager.add('button:pressed', background=fill('red'))
+    manager.add('button:hover label', color='blue')
+    button = manager.new(Button, '')('Go', _noop)
+    assert button.background == fill('white')
+    assert button.padding == (4, 4)
+    assert _label(button).color != 'blue'
+    button.state = BUTTON_HOVER
+    assert button.background == fill('blue')
+    assert button.padding == (4, 4)
+    assert _label(button).color == 'blue'
+    button.state = BUTTON_PRESSED
+    assert button.background == fill('red')
+    assert _label(button).color != 'blue'
+    button.state = BUTTON_NORMAL
+    assert button.background == fill('white')
+    assert _label(button).color != 'blue'
+
+
+def test_root_font_family_reaches_a_button_label():
+    root = Container(200, 80, font_family='freesans', font_size=19)
+    button = Button('OK', _noop)
+    root.add(button)
+    assert button.font_family == 'freesans'
+    assert _label(button).font_family == 'freesans'
+    assert _label(button).font_size == 19
+    root.font_size = 30
+    assert button.font_size == 30
+    assert _label(button).font_size == 30
+    button.font_size = 14
+    root.font_size = 30
+    assert button.font_size == 14
+    assert _label(button).font_size == 14
+
+
+def test_button_container_hover_uses_a_pseudo_class():
+    manager = StyleManager()
+    manager.add('button-container:hover', background=fill('blue'))
+    badge = Widget(rect=pygame.FRect(0, 0, 24, 16))
+    button = manager.new(ButtonContainer)(badge, _noop)
+    assert button.background != fill('blue')
+    button.state = BUTTON_HOVER
+    assert button.background == fill('blue')

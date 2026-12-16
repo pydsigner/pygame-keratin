@@ -5,6 +5,7 @@ os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
 
 import pygame
 
+from keratin.background import fill
 from keratin.scroll import ScrollContainer
 from keratin.slider import Slider
 from keratin.widget import Widget
@@ -19,7 +20,7 @@ def _box(w: float, h: float, *, focusable: bool = False) -> Widget:
         min_size=(w, h),
         max_size=(w, h),
         focusable=focusable,
-        bg_color=(20, 20, 20),
+        background=fill((20, 20, 20)),
     )
 
 
@@ -152,7 +153,7 @@ def test_scroll_horizontal_stretches_height_and_can_switch():
         rect=pygame.FRect(0, 0, 30, 10),
         min_size=(30, 10),
         max_size=(30, 200),
-        bg_color=(20, 20, 20),
+        background=fill((20, 20, 20)),
     )
     scroller.add(box)
     scroller.update(0)

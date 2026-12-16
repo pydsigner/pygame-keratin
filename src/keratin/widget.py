@@ -4,10 +4,10 @@ import typing
 
 import pygame
 
+from .background import Background
 from .style import TagSet
 
 if typing.TYPE_CHECKING:
-    from .container import Container
     from .style import StyleManager
 
 _max_widget_size = 2**16 - 1
@@ -88,9 +88,14 @@ class Widget:
     views of those values. A widget starts ``DIRTY_LAYOUT``. Changing a layout
     property raises that flag, and the flag propagates to ``parent``.
 
-    ``bg_mask`` limits ``bg_color`` to the visible pixels of ``bg_image``.
-    ``border_radius`` clips both the fill and ``bg_image`` to a rounded
-    rectangle. Pixels outside that coverage are left transparent.
+    ``background`` paints the widget: color, gradient, and image layers, plus
+    the corner radius. An image layer can mask the layers under it. The
+    background follows ``rect``, so a resize is painted at the new size.
+
+    Font fields (``font_family``, ``font_size``, ``font_weight``,
+    ``font_italic``, ``outline_color``, and ``outline_width``) inherit from
+    ``parent`` when they are left unset. Setting a family on a root container
+    therefore reaches the text inside it. Weight of 600 or more is bold.
 
     ``focusable`` marks a widget that can take keyboard focus. ``focused``
     asks the parent containers to drop focus from every other widget.
@@ -109,12 +114,15 @@ class Widget:
                  focusable: bool = False,
                  padding: float | tuple[float, float] = 0,
                  rect: pygame.FRect | None = None,
-                 bg_color: pygame.typing.ColorLike = (0, 0, 0, 0),
-                 bg_image: pygame.Surface | None = None,
-                 bg_mask: bool = False,
-                 border_radius: int = 0,
+                 background: Background | None = None,
                  growth_rate: float | tuple[float, float] = 0.0,
                  shrink_rate: float | tuple[float, float] = 0.0,
+                 font_family: str | None = None,
+                 font_size: int | None = None,
+                 font_weight: int | None = None,
+                 font_italic: bool | None = None,
+                 outline_color: pygame.typing.ColorLike | None = None,
+                 outline_width: int | None = None,
                  **kw):
         """Create a widget.
 
@@ -131,17 +139,20 @@ class Widget:
                 applies to both axes; a pair is ``(x, y)``.
             rect: Initial rectangle. Left unset until a parent or subclass
                 assigns one.
-            bg_color: Fill color used by ``draw``.
-            bg_image: Optional surface blitted over the fill at ``(0, 0)``.
-            bg_mask: When true, apply ``bg_color`` only where ``bg_image`` is
-                visible. Transparent image pixels, such as rounded corners,
-                do not show the fill.
-            border_radius: Clip ``bg_color`` and ``bg_image`` to a rounded
-                rectangle of this radius, in pixels. ``0`` leaves them square.
+            background: Layers and corner radius painted by ``draw``. The
+                default is an empty stack, which leaves the widget transparent.
             growth_rate: How readily a parent may grow this widget. A single
                 number applies to both axes; a pair is ``(x, y)``.
             shrink_rate: How readily a parent may shrink this widget. Same
                 forms as ``growth_rate``.
+            font_family: Typeface name. ``None`` inherits from ``parent``.
+            font_size: Size in pixels. ``None`` inherits from ``parent``.
+            font_weight: ``400`` is regular and ``600`` or more is bold.
+                ``None`` inherits from ``parent``.
+            font_italic: Whether the typeface is italic. ``None`` inherits.
+            outline_color: Color of the text stroke. ``None`` inherits.
+            outline_width: Stroke width in pixels. ``0`` draws no stroke.
+                ``None`` inherits from ``parent``.
             **kw: ``min_width``, ``min_height``, ``max_width``, ``max_height``,
                 ``min_size``, and ``max_size``. The pair arguments are
                 ``(width, height)``.
@@ -170,12 +181,13 @@ class Widget:
         self.padding = padding
         if rect:
             self.rect = rect
-        self.bg_color = bg_color
-        self.bg_image = bg_image
-        self.bg_mask = bg_mask
-        self.border_radius = border_radius
-        self._coverage_cache: tuple[tuple[int, int], pygame.Surface, pygame.Surface] | None = None
-        self._rounded_cache: tuple[tuple[int, int], int, pygame.Surface] | None = None
+        self.background = background if background is not None else Background()
+        self._font_family = font_family
+        self._font_size = font_size
+        self._font_weight = font_weight
+        self._font_italic = font_italic
+        self._outline_color = outline_color
+        self._outline_width = outline_width
         self.growth_rate = growth_rate
         self.shrink_rate = shrink_rate
         self.min_width = kw.pop('min_width', min_width)
@@ -311,6 +323,15 @@ class Widget:
         return self._rect
     @rect.setter
     def rect(self, value: pygame.FRect):
+        self._assign_rect(value)
+
+    def _assign_rect(self, value: pygame.FRect) -> None:
+        """Store ``value`` as ``rect`` and refresh ``inner_rect``.
+
+        A size change marks the widget ``DIRTY_LAYOUT`` and calls ``on_resize``.
+        Subclasses that replace the ``rect`` property call this to keep that
+        behavior, then do their own follow-up work.
+        """
         old_rect = getattr(self, '_rect', None)
         self._rect = value
         self.inner_rect = value.inflate(self.padding[0] * -2, self.padding[1] * -2)
@@ -327,17 +348,18 @@ class Widget:
         return self.rect
 
     @property
-    def parent(self) -> 'Container[typing.Any] | None':
-        """Container that owns this widget, or ``None`` when it is unattached.
+    def parent(self) -> 'Widget | None':
+        """Widget that owns this one, or ``None`` when it is unattached.
 
-        Setting it marks both the previous and the new parent ``DIRTY_LAYOUT``.
-        A stylesheet then restyles this widget, because ancestor selectors may
-        now match a different set of rules, and restyles the siblings that
-        followed it in the old parent.
+        A container parent places this widget. A button parent owns its
+        content. Setting the parent marks both the previous and the new parent
+        ``DIRTY_LAYOUT``. A stylesheet then restyles this widget, because
+        ancestor selectors may now match a different set of rules, and restyles
+        the siblings that followed it in the old parent.
         """
         return self._parent
     @parent.setter
-    def parent(self, value: 'Container[typing.Any] | None'):
+    def parent(self, value: 'Widget | None'):
         if self._parent is value:
             return
         old_following = self._following_siblings()
@@ -346,6 +368,7 @@ class Widget:
         if value is not None:
             value.dirty = DIRTY_LAYOUT
         self._parent = value
+        self._notify_font()
         if self.style_manager is None and value is not None and value.style_manager is not None:
             self._set_style_manager(value.style_manager, restyle=False)
         if self._focused and value is not None:
@@ -396,53 +419,97 @@ class Widget:
             self.restyle_affected()
 
     @property
-    def bg_color(self) -> pygame.typing.ColorLike:
-        """Fill color drawn behind ``bg_image``. Changing it marks content dirty."""
-        return self._bg_color
-    @bg_color.setter
-    def bg_color(self, value: pygame.typing.ColorLike):
-        self._bg_color = value
+    def background(self) -> Background:
+        """Layers and corner radius painted by ``draw``.
+
+        Assigning a background copies it onto this widget. Later changes to
+        the assigned object do not affect the widget; change ``layers`` or
+        ``radius`` on the returned object instead.
+        """
+        return self._background
+    @background.setter
+    def background(self, value: Background):
+        self._background = value.copy()
+        self._background.bind(self, self._background_changed)
+        self._background_changed()
+
+    def _background_changed(self) -> None:
+        self.dirty = max(self.dirty, DIRTY_CONTENT)
+
+    def _inherited(self, name: str, default: typing.Any) -> typing.Any:
+        widget: 'Widget | None' = self
+        while widget is not None:
+            if name in widget.__dict__ and widget.__dict__[name] is not None:
+                return widget.__dict__[name]
+            widget = widget.parent
+        return default
+
+    def _set_font_field(self, name: str, value: typing.Any) -> None:
+        if self.__dict__.get(name) == value:
+            return
+        self.__dict__[name] = value
+        self._notify_font()
+
+    def _notify_font(self) -> None:
+        self.on_font_changed()
+        for child in list(self.iter_style_children()):
+            child._notify_font()
+
+    def on_font_changed(self) -> None:
+        """Redraw after a local or inherited font field changes.
+
+        Text widgets override this to render again. The base widget only
+        marks its content dirty.
+        """
         self.dirty = max(self.dirty, DIRTY_CONTENT)
 
     @property
-    def bg_image(self) -> pygame.Surface | None:
-        """Optional surface blitted at ``(0, 0)`` after the fill.
-
-        Changing it marks content dirty. With ``bg_mask``, only its visible
-        pixels receive ``bg_color``.
-        """
-        return self._bg_image
-    @bg_image.setter
-    def bg_image(self, value: pygame.Surface | None):
-        self._bg_image = value
-        self.dirty = max(self.dirty, DIRTY_CONTENT)
+    def font_family(self) -> str:
+        """Typeface name. Unset values come from ``parent``, then ``dejavusans``."""
+        return self._inherited('_font_family', 'dejavusans')
+    @font_family.setter
+    def font_family(self, value: str | None):
+        self._set_font_field('_font_family', None if value is None else str(value))
 
     @property
-    def bg_mask(self) -> bool:
-        """Whether ``bg_color`` is limited to the visible pixels of ``bg_image``.
-
-        Transparent parts of the image do not show the fill, which keeps
-        rounded image corners from sitting on a square of color. Has no effect
-        without ``bg_image``. Changing it marks content dirty.
-        """
-        return self._bg_mask
-    @bg_mask.setter
-    def bg_mask(self, value: bool):
-        self._bg_mask = bool(value)
-        self.dirty = max(self.dirty, DIRTY_CONTENT)
+    def font_size(self) -> int:
+        """Font size in pixels. Unset values come from ``parent``, then ``16``."""
+        return self._inherited('_font_size', 16)
+    @font_size.setter
+    def font_size(self, value: int | None):
+        self._set_font_field('_font_size', None if value is None else int(value))
 
     @property
-    def border_radius(self) -> int:
-        """Radius, in pixels, used to clip ``bg_color`` and ``bg_image``.
+    def font_weight(self) -> int:
+        """Font weight. ``600`` and above is bold. Unset values inherit, then ``400``."""
+        return self._inherited('_font_weight', 400)
+    @font_weight.setter
+    def font_weight(self, value: int | None):
+        self._set_font_field('_font_weight', None if value is None else int(value))
 
-        ``0`` disables the clip. Pixels outside the rounded rectangle are
-        cleared. Changing it marks content dirty.
-        """
-        return self._border_radius
-    @border_radius.setter
-    def border_radius(self, value: int):
-        self._border_radius = max(0, int(value))
-        self.dirty = max(self.dirty, DIRTY_CONTENT)
+    @property
+    def font_italic(self) -> bool:
+        """Whether text is italic. Unset values inherit, then ``False``."""
+        return self._inherited('_font_italic', False)
+    @font_italic.setter
+    def font_italic(self, value: bool | None):
+        self._set_font_field('_font_italic', None if value is None else bool(value))
+
+    @property
+    def outline_color(self) -> pygame.typing.ColorLike | None:
+        """Text stroke color. Unset values inherit, then no stroke color."""
+        return self._inherited('_outline_color', None)
+    @outline_color.setter
+    def outline_color(self, value: pygame.typing.ColorLike | None):
+        self._set_font_field('_outline_color', value)
+
+    @property
+    def outline_width(self) -> int:
+        """Text stroke width in pixels. Unset values inherit, then ``0``."""
+        return self._inherited('_outline_width', 0)
+    @outline_width.setter
+    def outline_width(self, value: int | None):
+        self._set_font_field('_outline_width', None if value is None else max(0, int(value)))
 
     @property
     def visible(self) -> bool:
@@ -513,68 +580,32 @@ class Widget:
         if self.parent:
             self.parent.dirty = max(self.parent.dirty, value)
 
-    def _coverage_mask(self) -> pygame.Surface:
-        """White copy of ``bg_image`` whose alpha matches the image coverage.
-
-        ``BLEND_RGBA_MULT`` with this mask scales the destination alpha and
-        writes zero where the image is transparent. The color fill already
-        replaced the previous frame, so those pixels do not need a separate
-        transparent fill.
-        """
-        image = self.bg_image
-        assert image is not None
-        size = self.image.get_size()
-        cached = self._coverage_cache
-        if cached is not None and cached[0] == size and cached[1] is image:
-            return cached[2]
-        mask = pygame.Surface(size, pygame.SRCALPHA)
-        mask.blit(image, (0, 0))
-        mask.fill((255, 255, 255, 255), special_flags=pygame.BLEND_RGB_MAX)
-        self._coverage_cache = (size, image, mask)
-        return mask
-
-    def _rounded_mask(self) -> pygame.Surface:
-        """White rounded rectangle used to stencil the background.
-
-        Corners outside the radius stay transparent. Multiplying the painted
-        background by this mask clears them.
-        """
-        size = self.image.get_size()
-        radius = self.border_radius
-        cached = self._rounded_cache
-        if cached is not None and cached[0] == size and cached[1] == radius:
-            return cached[2]
-        mask = pygame.Surface(size, pygame.SRCALPHA)
-        pygame.draw.rect(
-            mask, (255, 255, 255, 255), pygame.Rect((0, 0), size), border_radius=radius,
-        )
-        self._rounded_cache = (size, radius, mask)
-        return mask
-
     def draw(self):
-        """Paint ``bg_color`` and ``bg_image`` into ``image``, then clear ``dirty``.
-
-        The fill replaces the previous frame. ``bg_mask`` and ``border_radius``
-        then multiply by a mask (:data:`pygame.BLEND_RGBA_MULT`) so pixels
-        outside the image coverage or the rounded rectangle become transparent
-        without a separate clear.
+        """Paint ``background`` into ``image``, then clear ``dirty``.
 
         Does nothing when the widget is hidden or already clean. Subclasses
         that add content should call this first.
         """
         if not self.visible or self.dirty == DIRTY_NONE:
             return
-        self.image.fill(self.bg_color)
-        if self.bg_mask and self.bg_image is not None:
-            self.image.blit(self._coverage_mask(), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-        if self.bg_image is not None:
-            self.image.blit(self.bg_image, (0, 0))
-        if self.border_radius:
-            self.image.blit(self._rounded_mask(), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        self.background.paint(self.image)
         self.dirty = DIRTY_NONE
 
     def _defocus_descendants(self) -> None:
         """Drop focus from descendants. Containers override this."""
+
+    def defocus_except(self, keep: 'Widget') -> None:
+        """Defocus every descendant except ``keep``, then tell our parent.
+
+        ``keep`` is the widget that is taking focus, or an ancestor of it.
+        Descendants are the widgets ``iter_style_children`` yields. Parent
+        widgets repeat the same exclusion so the rest of the tree loses focus.
+        """
+        for child in list(self.iter_style_children()):
+            if child is not keep:
+                child.defocus()
+        if self.parent is not None:
+            self.parent.defocus_except(self)
 
     def defocus(self) -> None:
         """Drop focus from this widget without notifying parents."""
@@ -681,9 +712,9 @@ class Widget:
     def iter_style_children(self) -> typing.Iterator['Widget']:
         """Yield child widgets that selectors and the style manager should see.
 
-        The base widget has no children. Containers yield their children, and
-        ``Button`` yields its content. Override this when a subclass parents
-        widgets that descendant selectors should match.
+        The base widget has no children. Containers yield their children.
+        Override this when a subclass parents widgets that descendant selectors
+        should match.
         """
         return iter(())
 

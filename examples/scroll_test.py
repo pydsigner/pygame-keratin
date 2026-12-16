@@ -2,6 +2,7 @@ import sys
 
 import pygame
 
+from keratin.background import fill
 from keratin.button import Button
 from keratin.label import Label
 from keratin.scroll import ScrollContainer
@@ -14,9 +15,7 @@ from keratin.widget import ALIGN_CENTER, ALIGN_LEFT
 pygame.init()
 screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
 pygame.display.set_caption('keratin scroll')
-font = pygame.font.SysFont('dejavusans', 22)
-
-readout = Label('40', font, (30, 30, 30), text_align=(ALIGN_LEFT, ALIGN_CENTER))
+readout = Label('40', (30, 30, 30), text_align=(ALIGN_LEFT, ALIGN_CENTER), font_size=22)
 
 
 def show_level(value: float) -> None:
@@ -29,18 +28,19 @@ level.rect = pygame.FRect(24, 56, 220, 28)
 tone = Slider(0.25, 0, 1, vertical=True)
 tone.rect = pygame.FRect(24, 110, 28, 220)
 
-scroller = ScrollContainer(500, 520, spacing=8, padding=10, bg_color=(255, 255, 255), bar_size=14)
+scroller = ScrollContainer(
+    500, 520, spacing=8, padding=10, background=fill((255, 255, 255)), bar_size=14,
+    font_family='dejavusans', font_size=22,
+)
 scroller.rect = pygame.FRect(276, 40, 500, 520)
 for index in range(24):
     wide = index % 8 == 0
     scroller.add(Button(
         f'Row {index + 1}' + ('  — wider than the viewport' if wide else ''),
         (lambda event, number=index: print(f'Row {number + 1} clicked')),
-        font=font,
         color=(32, 36, 44),
         padding=(10, 6),
         min_width=560 if wide else 200,
-        bg_color=(255, 255, 255),
     ))
 
 
