@@ -8,8 +8,10 @@ import pygame
 from keratin.background import (
     Background,
     ColorLayer,
+    ColorStop,
     GradientLayer,
     ImageLayer,
+    Layer,
     RadialGradientLayer,
     RectGradientLayer,
 )
@@ -106,6 +108,31 @@ def _paint(layer, size: tuple[int, int]) -> pygame.Surface:
     widget = Widget(rect=pygame.FRect(0, 0, *size), background=Background(layer))
     widget.draw()
     return widget.image
+
+
+def test_color_stops_place_omitted_positions_evenly():
+    layer = GradientLayer('red', 'green', ColorStop('blue', 1), direction='to right')
+    assert layer.stops[1].position == 0.5
+    assert layer.direction == 90
+    image = _paint(GradientLayer((255, 0, 0), ColorStop((0, 255, 0), 0.5), (0, 0, 255), direction=90), (11, 1))
+    assert image.get_at((5, 0))[:3] == (0, 255, 0)
+    assert image.get_at((0, 0))[0] > 200
+    assert image.get_at((10, 0))[2] > 200
+    corner = _paint(GradientLayer((255, 0, 0), (0, 0, 255), direction='to top right'), (21, 21))
+    assert corner.get_at((0, 20))[0] > corner.get_at((20, 0))[0]
+
+
+def test_a_custom_layer_paints_itself():
+    class Flag(Layer):
+        def copy(self):
+            return Flag()
+
+        def paint(self, target, _size, _cache):
+            target.fill((0, 180, 40, 255))
+
+    image = _paint(Flag(), (12, 8))
+    assert image.get_at((1, 1))[:3] == (0, 180, 40)
+    assert Flag().copy() != ColorLayer((0, 180, 40))
 
 
 def test_radial_gradient_is_start_at_the_center_and_end_in_the_corners():

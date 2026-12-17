@@ -49,7 +49,7 @@ def _state_backgrounds(
     return backgrounds
 
 
-class ButtonContainer(Container):
+class Button(Container):
     """Button that displays one child widget.
 
     ``backgrounds`` maps ``BUTTON_NORMAL``, ``BUTTON_HOVER``, and
@@ -187,7 +187,7 @@ class ButtonContainer(Container):
         return received
 
 
-class Button(ButtonContainer):
+class TextButton(Button):
     """Button whose child is a label built from ``text``.
 
     ``color`` and ``text_align`` belong to that label. Font fields set here,
@@ -235,7 +235,7 @@ class Button(ButtonContainer):
         self._label().text_align = value
 
 
-class RadioGroup[T: Button]:
+class RadioGroup[T: TextButton]:
     """Set of radio buttons, of which at most one is pressed."""
 
     def __init__(self, on_select: typing.Callable[[T | None], None] | None = None):
@@ -260,7 +260,7 @@ class RadioGroup[T: Button]:
             self.on_select(button)
 
 
-class RadioButton(Button):
+class RadioButton(TextButton):
     """A ``Button`` that selects itself in a ``RadioGroup`` when clicked."""
 
     def __init__(self,

@@ -11,9 +11,15 @@ along with the combinators `` `` (descendant), ``>``, ``+``, and ``~``.
 When several rules set the same property, the one with the higher CSS
 specificity wins. Equal specificity keeps the later rule. Properties passed
 straight to the widget constructor stay as the caller set them.
+
+:meth:`StyleManager.parse` and :meth:`StyleManager.load` read a CSS file for
+the same properties, including ``width``, ``height``, ``min-size``,
+``max-size``, ``growth-rate``, and ``shrink-rate``. Gradients use
+``linear-gradient()``, ``radial-gradient()``, and ``rect-gradient()``.
 """
 
 import inspect
+import pathlib
 import re
 import typing
 import weakref
@@ -31,6 +37,8 @@ from cssselect.parser import (
     SelectorSyntaxError,
     parse,
 )
+
+from .css import parse_stylesheet
 
 if typing.TYPE_CHECKING:
     from .container import Container
@@ -368,6 +376,19 @@ class StyleManager:
             self._rules.append(_Rule(tree, stored, self._order))
             self._order += 1
         self._refresh()
+
+    def parse(self, stylesheet: str) -> None:
+        """Append every rule in a CSS ``stylesheet``.
+
+        Raises:
+            ValueError: If a selector or declaration is outside the supported subset.
+        """
+        for selector, declarations in parse_stylesheet(stylesheet):
+            self.add(selector, **declarations)
+
+    def load(self, path: str | pathlib.Path) -> None:
+        """Read CSS from ``path`` and append its rules."""
+        self.parse(pathlib.Path(path).read_text(encoding='utf-8'))
 
     def new[T, W](self,
                cls: type[W],

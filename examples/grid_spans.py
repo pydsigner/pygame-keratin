@@ -3,7 +3,7 @@ import sys
 import pygame
 
 from keratin.background import fill
-from keratin.button import Button
+from keratin.button import TextButton
 from keratin.grid import GridContainer
 
 pygame.init()
@@ -19,8 +19,9 @@ grid = GridContainer(
 )
 
 
-def button(text: str, max_size: tuple[int, int]) -> Button:
-    return Button(
+
+def button(text: str, max_size: tuple[int, int]) -> TextButton:
+    return TextButton(
         text,
         lambda event, text=text: print(f'{text} clicked'),
         growth_rate=1.0,

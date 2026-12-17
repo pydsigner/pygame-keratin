@@ -3,7 +3,7 @@ import sys
 import pygame
 
 from keratin.background import fill
-from keratin.button import Button
+from keratin.button import TextButton
 from keratin.label import Label
 from keratin.scroll import ScrollContainer
 from keratin.slider import Slider
@@ -35,7 +35,7 @@ scroller = ScrollContainer(
 scroller.rect = pygame.FRect(276, 40, 500, 520)
 for index in range(24):
     wide = index % 8 == 0
-    scroller.add(Button(
+    scroller.add(TextButton(
         f'Row {index + 1}' + ('  — wider than the viewport' if wide else ''),
         (lambda event, number=index: print(f'Row {number + 1} clicked')),
         color=(32, 36, 44),

@@ -314,6 +314,41 @@ class Widget:
         self.max_width, self.max_height = value
 
     @property
+    def width(self) -> float:
+        """Width of ``rect`` in pixels.
+
+        Setting it keeps the position and height. A widget with no rect yet
+        is placed at the origin.
+        """
+        rect = getattr(self, '_rect', None)
+        return 0.0 if rect is None else rect.w
+    @width.setter
+    def width(self, value: float):
+        self._resize(width=float(value))
+
+    @property
+    def height(self) -> float:
+        """Height of ``rect`` in pixels.
+
+        Setting it keeps the position and width. A widget with no rect yet
+        is placed at the origin.
+        """
+        rect = getattr(self, '_rect', None)
+        return 0.0 if rect is None else rect.h
+    @height.setter
+    def height(self, value: float):
+        self._resize(height=float(value))
+
+    def _resize(self, width: float | None = None, height: float | None = None) -> None:
+        rect = getattr(self, '_rect', None)
+        rect = pygame.FRect(0, 0, 0, 0) if rect is None else rect.copy()
+        if width is not None:
+            rect.w = width
+        if height is not None:
+            rect.h = height
+        self.rect = rect
+
+    @property
     def rect(self) -> pygame.FRect:
         """Position and size relative to the parent, or to the screen if none.
 

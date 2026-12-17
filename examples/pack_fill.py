@@ -3,7 +3,7 @@ import sys
 import pygame
 
 from keratin.background import GradientLayer, Background, fill
-from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, Button
+from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, TextButton
 from keratin.pack import FILL_BOTH, FILL_X, FILL_Y, PackContainer
 from keratin.widget import ALIGN_BOTTOM, ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT, ALIGN_TOP
 
@@ -22,10 +22,11 @@ pack = PackContainer(
 )
 
 
-def button(text: str, color: tuple[int, int, int]) -> Button:
+
+def button(text: str, color: tuple[int, int, int]) -> TextButton:
     hover = tuple(min(255, channel + 24) for channel in color)
     pressed = tuple(max(0, channel - 28) for channel in color)
-    return Button(
+    return TextButton(
         text,
         lambda event, text=text: print(f'{text} clicked'),
         color='white',

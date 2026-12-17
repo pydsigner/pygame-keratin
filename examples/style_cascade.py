@@ -3,7 +3,7 @@ import sys
 import pygame
 
 from keratin.background import fill
-from keratin.button import Button
+from keratin.button import TextButton
 from keratin.entry import Entry
 from keratin.grid import GridContainer
 from keratin.label import Label
@@ -69,9 +69,9 @@ sm.new(Entry, parent=menu, column=0, row=1)(
     text='Ada',
     on_submit=lambda text: print(f'Name submitted: {text}'),
 )
-sm.new(Button, '.positive', menu, column=0, row=2)('Keep', lambda event: print('Keep clicked'))
-sample = sm.new(Button, '.negative', menu, column=0, row=3)('Sample', lambda event: print('Sample clicked'))
-sm.new(Button, '#save', menu, column=0, row=4)('Save', lambda event: print('Save clicked'))
+sm.new(TextButton, '.positive', menu, column=0, row=2)('Keep', lambda event: print('Keep clicked'))
+sample = sm.new(TextButton, '.negative', menu, column=0, row=3)('Sample', lambda event: print('Sample clicked'))
+sm.new(TextButton, '#save', menu, column=0, row=4)('Save', lambda event: print('Save clicked'))
 sm.new(Label, parent=tray, column=0, row=0)('Tray')
 
 
@@ -101,8 +101,8 @@ def move_sample(_event):
     print(f'Sample in {place}, padding {sample.padding}, radius {sample.background.radius}')
 
 
-sm.new(Button, parent=root, column=0, row=2)('Toggle tag', toggle_tag)
-sm.new(Button, parent=root, column=1, row=2)('Move sample', move_sample)
+sm.new(TextButton, parent=root, column=0, row=2)('Toggle tag', toggle_tag)
+sm.new(TextButton, parent=root, column=1, row=2)('Move sample', move_sample)
 
 clock = pygame.time.Clock()
 

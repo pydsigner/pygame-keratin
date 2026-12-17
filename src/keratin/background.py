@@ -1,10 +1,14 @@
 """Painting layers for a widget background.
 
-A :class:`Background` is a stack of layers drawn from bottom to top, then
-clipped to ``radius``. Generated layers use the owning widget's rectangle, so
-a resize paints again at the new size.
+A :class:`Background` is a stack of :class:`Layer` objects drawn from bottom
+to top, then clipped to ``radius``. Each layer paints itself. Generated
+layers use the owning widget's rectangle, so a resize paints again at the
+new size. Gradients take CSS-style color stops: a fraction from ``0`` to
+``1``, or omitted and spaced evenly.
 """
 
+import abc
+import math
 import typing
 
 import numpy as np
@@ -13,13 +17,36 @@ import pygame
 if typing.TYPE_CHECKING:
     from .widget import Widget
 
+_Cache = dict[tuple[object, ...], pygame.Surface]
+
 
 def _rgba(color: pygame.typing.ColorLike) -> tuple[int, int, int, int]:
     value = pygame.Color(color)
     return (value.r, value.g, value.b, value.a)
 
 
-class ColorLayer:
+class Layer(abc.ABC):
+    """One painter in a :class:`Background` stack.
+
+    Subclass this and implement :meth:`copy` and :meth:`paint`. ``paint``
+    draws into ``target`` at ``size``. ``cache`` is cleared when the
+    background's layers or radius change; include ``size`` and every value
+    the paint depends on in its keys.
+    """
+
+    @abc.abstractmethod
+    def copy(self) -> 'Layer':
+        """Return a detached copy of this layer."""
+
+    @abc.abstractmethod
+    def paint(self,
+              target: pygame.Surface,
+              size: tuple[int, int],
+              cache: _Cache) -> None:
+        """Draw this layer into ``target``."""
+
+
+class ColorLayer(Layer):
     """Solid fill of ``color`` across the widget."""
 
     def __init__(self, color: pygame.typing.ColorLike):
@@ -28,86 +55,129 @@ class ColorLayer:
     def copy(self) -> 'ColorLayer':
         return ColorLayer(self.color)
 
+    def paint(self, target: pygame.Surface, size: tuple[int, int], cache: _Cache) -> None:
+        target.fill(self.color)
+
     def __eq__(self, other: object) -> bool:
         return isinstance(other, ColorLayer) and self.color == other.color
 
 
-class GradientLayer:
-    """Linear blend from ``start`` to ``end``.
+class ColorStop:
+    """A color and where it sits along a gradient.
 
-    ``vertical`` runs top to bottom. Otherwise the blend runs left to right.
+    ``position`` is a fraction of the gradient line, ``0`` at the start and
+    ``1`` at the end, the same scale as a CSS percentage. ``None`` is spaced
+    evenly between the neighboring stops that do have positions. The first
+    stop defaults to ``0`` and the last to ``1``.
     """
 
-    def __init__(self,
-                 start: pygame.typing.ColorLike,
-                 end: pygame.typing.ColorLike,
-                 *,
-                 vertical: bool = True):
-        self.start = start
-        self.end = end
-        self.vertical = vertical
+    def __init__(self, color: pygame.typing.ColorLike, position: float | None = None):
+        self.color = color
+        self.position = None if position is None else float(position)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, ColorStop) and self.color == other.color and self.position == other.position
+
+
+StopLike = ColorStop | pygame.typing.ColorLike
+Direction = float | str
+
+
+class GradientLayer(Layer):
+    """Linear blend through color stops, like CSS ``linear-gradient``.
+
+    ``direction`` is a CSS angle in degrees (``0`` points up, ``90`` points
+    right) or a side or corner such as ``'to bottom'`` or ``'to top right'``.
+    The default, ``'to bottom'``, runs from the top edge to the bottom edge.
+    ``vertical=False`` is ``'to right'``. A corner direction follows the
+    diagonal of the widget, so its angle depends on the box.
+    """
+
+    def __init__(self, *stops: StopLike, vertical: bool | None = None, direction: Direction = 'to bottom'):
+        if vertical is not None:
+            direction = 'to bottom' if vertical else 'to right'
+        self.direction = _linear_direction(direction)
+        self.stops = _normalize_stops(stops)
 
     def copy(self) -> 'GradientLayer':
-        return GradientLayer(self.start, self.end, vertical=self.vertical)
+        return GradientLayer(*self.stops, direction=self.direction)
+
+    def paint(self, target: pygame.Surface, size: tuple[int, int], cache: _Cache) -> None:
+        amount = _linear_amount(size, self.direction)
+        _blit_gradient(target, size, cache, ('linear', size, self.direction), self.stops, amount=amount)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, GradientLayer) and self.stops == other.stops and self.direction == other.direction
+
+
+class RadialGradientLayer(Layer):
+    """Blend through color stops on a centered circle or ellipse.
+
+    This is CSS ``radial-gradient`` with ``at center``. ``shape`` is
+    ``'ellipse'`` or ``'circle'``. ``extent`` is ``closest-side``,
+    ``farthest-side``, ``closest-corner``, or ``farthest-corner``. The default
+    ellipse meets the middle of each edge (``closest-side``). On a centered
+    gradient the two side keywords describe the same shape, and so do the two
+    corner keywords. CSS itself defaults to ``farthest-corner``; pass that
+    extent to get it.
+    """
+
+    def __init__(self, *stops: StopLike, shape: str = 'ellipse', extent: str = 'closest-side'):
+        self.shape = _choice('shape', shape, _SHAPES)
+        self.extent = _choice('extent', extent, _EXTENTS)
+        self.stops = _normalize_stops(stops)
+
+    def copy(self) -> 'RadialGradientLayer':
+        return RadialGradientLayer(*self.stops, shape=self.shape, extent=self.extent)
+
+    def paint(self, target: pygame.Surface, size: tuple[int, int], cache: _Cache) -> None:
+        amount = _radial_amount(size, self.shape, self.extent)
+        kind = ('radial', size, self.shape, self.extent)
+        _blit_gradient(target, size, cache, kind, self.stops, amount=amount)
 
     def __eq__(self, other: object) -> bool:
         return (
-            isinstance(other, GradientLayer)
-            and self.start == other.start
-            and self.end == other.end
-            and self.vertical == other.vertical
+            isinstance(other, RadialGradientLayer)
+            and self.stops == other.stops
+            and self.shape == other.shape
+            and self.extent == other.extent
         )
 
 
-class RadialGradientLayer:
-    """Blend from ``start`` at the center to ``end`` on a fitted ellipse.
+class RectGradientLayer(Layer):
+    """Blend through color stops from the center onto a rounded rectangle.
 
-    The ellipse touches the middle of each widget edge. Corners lie outside
-    it and use ``end``.
-    """
-
-    def __init__(self, start: pygame.typing.ColorLike, end: pygame.typing.ColorLike):
-        self.start = start
-        self.end = end
-
-    def copy(self) -> 'RadialGradientLayer':
-        return RadialGradientLayer(self.start, self.end)
-
-    def __eq__(self, other: object) -> bool:
-        return isinstance(other, RadialGradientLayer) and self.start == other.start and self.end == other.end
-
-
-class RectGradientLayer:
-    """Blend from ``start`` at the center to ``end`` on a rounded rectangle.
+    CSS writes this as ``rect-gradient()``. An optional px length before the
+    stops is ``radius``; omitting it keeps the corners square.
 
     The rectangle is the widget itself. ``radius`` is its corner radius in
     pixels; ``0`` keeps the corners square. Pixels outside the rounded shape
-    use ``end``. This radius is the gradient's shape, separate from
-    :attr:`Background.radius`, which clips the finished stack.
+    use the last stop. This radius is the gradient's shape, separate from
+    :attr:`Background.radius`, which clips the finished stack. Stop positions
+    run from the center to that edge, on the same ``0`` to ``1`` scale as a
+    CSS percentage.
     """
 
-    def __init__(self,
-                 start: pygame.typing.ColorLike,
-                 end: pygame.typing.ColorLike,
-                 *,
-                 radius: int = 0):
-        self.start = start
-        self.end = end
+    def __init__(self, *stops: StopLike, radius: int = 0):
+        self.stops = _normalize_stops(stops)
         self.radius = max(0, int(radius))
 
     def copy(self) -> 'RectGradientLayer':
-        return RectGradientLayer(self.start, self.end, radius=self.radius)
+        return RectGradientLayer(*self.stops, radius=self.radius)
+
+    def paint(self, target: pygame.Surface, size: tuple[int, int], cache: _Cache) -> None:
+        amount = _rect_amount(size, self.radius)
+        _blit_gradient(target, size, cache, ('rect', size, self.radius), self.stops, amount=amount)
 
     def __eq__(self, other: object) -> bool:
         return (
             isinstance(other, RectGradientLayer)
-            and self.start == other.start
-            and self.end == other.end
+            and self.stops == other.stops
             and self.radius == other.radius
         )
 
 
-class ImageLayer:
+class ImageLayer(Layer):
     """Surface blitted at the widget origin.
 
     With ``mask``, layers already painted show through only where this image
@@ -121,11 +191,14 @@ class ImageLayer:
     def copy(self) -> 'ImageLayer':
         return ImageLayer(self.image, mask=self.mask)
 
+    def paint(self, target: pygame.Surface, size: tuple[int, int], cache: _Cache) -> None:
+        """Blit this image, masking lower layers first when ``mask`` is set."""
+        if self.mask:
+            target.blit(_coverage(size, self.image, cache), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        target.blit(self.image, (0, 0))
+
     def __eq__(self, other: object) -> bool:
         return isinstance(other, ImageLayer) and self.image is other.image and self.mask == other.mask
-
-
-Layer = ColorLayer | GradientLayer | RadialGradientLayer | RectGradientLayer | ImageLayer
 
 
 def fill(color: pygame.typing.ColorLike, *, radius: int = 0) -> 'Background':
@@ -146,7 +219,7 @@ class Background:
         self._radius = max(0, int(radius))
         self._owner: 'Widget | None' = None
         self._on_change: typing.Callable[[], None] | None = None
-        self._cache: dict[tuple, pygame.Surface] = {}
+        self._cache: _Cache = {}
 
     def bind(self, owner: 'Widget', on_change: typing.Callable[[], None]) -> None:
         """Remember the widget that should redraw when this background changes."""
@@ -189,7 +262,7 @@ class Background:
         if size[0] <= 0 or size[1] <= 0:
             return
         for layer in self._layers:
-            self._paint_layer(target, size, layer)
+            layer.paint(target, size, self._cache)
         if self._radius:
             target.blit(self._rounded(size), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
 
@@ -204,39 +277,6 @@ class Background:
             return target.get_size()
         return (max(0, int(rect.w)), max(0, int(rect.h)))
 
-    def _paint_layer(self, target: pygame.Surface, size: tuple[int, int], layer: Layer) -> None:
-        if isinstance(layer, ColorLayer):
-            target.fill(layer.color)
-            return
-        if isinstance(layer, ImageLayer):
-            if layer.mask:
-                target.blit(self._coverage(size, layer.image), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-            target.blit(layer.image, (0, 0))
-            return
-        target.blit(self._gradient(size, layer), (0, 0))
-
-    def _gradient(self,
-                  size: tuple[int, int],
-                  layer: GradientLayer | RadialGradientLayer | RectGradientLayer) -> pygame.Surface:
-        key = _gradient_key(size, layer)
-        cached = self._cache.get(key)
-        if cached is not None:
-            return cached
-        surface = _surface(_gradient_pixels(size, layer), size)
-        self._cache[key] = surface
-        return surface
-
-    def _coverage(self, size: tuple[int, int], image: pygame.Surface) -> pygame.Surface:
-        key = ('coverage', size, id(image))
-        cached = self._cache.get(key)
-        if cached is not None:
-            return cached
-        mask = pygame.Surface(size, pygame.SRCALPHA)
-        mask.blit(image, (0, 0))
-        mask.fill((255, 255, 255, 255), special_flags=pygame.BLEND_RGB_MAX)
-        self._cache[key] = mask
-        return mask
-
     def _rounded(self, size: tuple[int, int]) -> pygame.Surface:
         key = ('rounded', size, self._radius)
         cached = self._cache.get(key)
@@ -250,50 +290,168 @@ class Background:
         return mask
 
 
+def _blit_gradient(target: pygame.Surface,
+                   size: tuple[int, int],
+                   cache: _Cache,
+                   kind: tuple[object, ...],
+                   stops: tuple[ColorStop, ...],
+                   *,
+                   amount: np.ndarray) -> None:
+    # ``kind`` identifies the shape. Stops stay beside it so a changed color
+    # misses the cache without the layer having to clear it.
+    key = kind + tuple((_rgba(stop.color), stop.position) for stop in stops)
+    cached = cache.get(key)
+    if cached is None:
+        cached = _surface(_blend_stops(stops, amount), size)
+        cache[key] = cached
+    target.blit(cached, (0, 0))
+
+
+def _blend_stops(stops: tuple[ColorStop, ...], amount: np.ndarray) -> np.ndarray:
+    positions = np.array([_placed(stop) for stop in stops], dtype=np.float64)
+    colors = np.array([_rgba(stop.color) for stop in stops], dtype=np.float64)
+    index = np.searchsorted(positions, amount, side='right') - 1
+    index = np.clip(index, 0, len(stops) - 2)
+    start = positions[index]
+    end = positions[index + 1]
+    span = end - start
+    local = np.ones(amount.shape, dtype=np.float64)
+    np.divide(amount - start, span, out=local, where=span > 0)
+    local = np.clip(local, 0.0, 1.0)
+    pixels = colors[index] + (colors[index + 1] - colors[index]) * local[..., None]
+    return np.ascontiguousarray(np.clip(pixels, 0, 255), dtype=np.uint8)
+
+
+def _placed(stop: ColorStop) -> float:
+    if stop.position is None:
+        raise ValueError('gradient stop has no position')
+    return stop.position
+
+
+_SHAPES = frozenset({'circle', 'ellipse'})
+_EXTENTS = frozenset({'closest-side', 'farthest-side', 'closest-corner', 'farthest-corner'})
+_SIDE_ANGLES = {'to top': 0.0, 'to right': 90.0, 'to bottom': 180.0, 'to left': 270.0}
+_CORNERS = {
+    frozenset({'top', 'right'}): 'to top right',
+    frozenset({'bottom', 'right'}): 'to bottom right',
+    frozenset({'bottom', 'left'}): 'to bottom left',
+    frozenset({'top', 'left'}): 'to top left',
+}
+
+
+def _choice(label: str, value: str, options: frozenset[str]) -> str:
+    text = value.lower()
+    if text not in options:
+        listed = ', '.join(sorted(options))
+        raise ValueError(f'unknown gradient {label} {value!r}; expected one of {listed}')
+    return text
+
+
+def _linear_direction(value: Direction) -> Direction:
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise TypeError(f'gradient direction must be an angle or a side, not {value!r}')
+    if isinstance(value, (int, float)):
+        return float(value) % 360.0
+    text = ' '.join(value.lower().split())
+    if text in _SIDE_ANGLES:
+        return _SIDE_ANGLES[text]
+    parts = text.split()
+    if len(parts) == 3 and parts[0] == 'to' and frozenset(parts[1:]) in _CORNERS:
+        return _CORNERS[frozenset(parts[1:])]
+    raise ValueError(f'unknown gradient direction {value!r}')
+
+
+def _normalize_stops(values: tuple[StopLike, ...]) -> tuple[ColorStop, ...]:
+    """Place omitted stop positions the way CSS does."""
+    stops = [value if isinstance(value, ColorStop) else ColorStop(value) for value in values]
+    if len(stops) < 2:
+        raise ValueError('a gradient needs at least two color stops')
+    if stops[0].position is None:
+        stops[0] = ColorStop(stops[0].color, 0.0)
+    if stops[-1].position is None:
+        stops[-1] = ColorStop(stops[-1].color, 1.0)
+    index = 0
+    while index < len(stops):
+        if stops[index].position is not None:
+            index += 1
+            continue
+        start = index - 1
+        while index < len(stops) and stops[index].position is None:
+            index += 1
+        end = index
+        start_at = _placed(stops[start])
+        end_at = _placed(stops[end])
+        count = end - start
+        for step in range(1, count):
+            stops[start + step] = ColorStop(stops[start + step].color, start_at + (end_at - start_at) * step / count)
+    placed: list[ColorStop] = []
+    last = stops[0].position if stops[0].position is not None else 0.0
+    for stop in stops:
+        position = last if stop.position is None else max(last, stop.position)
+        last = position
+        placed.append(ColorStop(stop.color, position))
+    return tuple(placed)
+
+
 def _surface(pixels: np.ndarray, size: tuple[int, int]) -> pygame.Surface:
     return pygame.image.frombuffer(pixels.tobytes(), size, 'RGBA').convert_alpha()
 
 
-def _gradient_key(size: tuple[int, int],
-                  layer: GradientLayer | RadialGradientLayer | RectGradientLayer) -> tuple:
-    start, end = _rgba(layer.start), _rgba(layer.end)
-    if isinstance(layer, GradientLayer):
-        return ('linear', size, start, end, layer.vertical)
-    if isinstance(layer, RadialGradientLayer):
-        return ('radial', size, start, end)
-    return ('rect', size, start, end, layer.radius)
+def _coverage(size: tuple[int, int], image: pygame.Surface, cache: _Cache) -> pygame.Surface:
+    key = ('coverage', size, id(image))
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    mask = pygame.Surface(size, pygame.SRCALPHA)
+    mask.blit(image, (0, 0))
+    mask.fill((255, 255, 255, 255), special_flags=pygame.BLEND_RGB_MAX)
+    cache[key] = mask
+    return mask
 
 
-def _gradient_pixels(size: tuple[int, int],
-                     layer: GradientLayer | RadialGradientLayer | RectGradientLayer) -> np.ndarray:
-    start = np.array(_rgba(layer.start), dtype=np.float64)
-    end = np.array(_rgba(layer.end), dtype=np.float64)
-    if isinstance(layer, GradientLayer):
-        amount = _linear_amount(size, layer.vertical)
-    elif isinstance(layer, RadialGradientLayer):
-        amount = _radial_amount(size)
-    else:
-        amount = _rect_amount(size, layer.radius)
-    pixels = start + (end - start) * amount[..., None]
-    return np.ascontiguousarray(np.clip(pixels, 0, 255), dtype=np.uint8)
-
-
-def _linear_amount(size: tuple[int, int], vertical: bool) -> np.ndarray:
-    width, height = size
-    count = height if vertical else width
-    stops = np.linspace(0.0, 1.0, count)
-    if vertical:
-        return np.repeat(stops[:, None], width, axis=1)
-    return np.repeat(stops[None, :], height, axis=0)
-
-
-def _radial_amount(size: tuple[int, int]) -> np.ndarray:
-    """0 at the center, 1 on the ellipse that touches the widget edges."""
+def _linear_amount(size: tuple[int, int], direction: Direction) -> np.ndarray:
+    """0 at the start of the CSS gradient line and 1 at its end."""
     width, height = size
     ys, xs = _centered(size)
-    horizontal = max(width / 2, 1e-6)
-    vertical = max(height / 2, 1e-6)
-    distance = np.sqrt((xs / horizontal) ** 2 + (ys / vertical) ** 2)
+    angle = _corner_angle(direction, width, height) if isinstance(direction, str) else direction
+    theta = math.radians(angle)
+    dx = math.sin(theta)
+    # CSS 0deg points up. ``ys`` grows downward, so up is negative.
+    dy = -math.cos(theta)
+    half = abs(width / 2 * dx) + abs(height / 2 * dy)
+    if half < 1e-6:
+        return np.zeros((height, width))
+    return (xs * dx + ys * dy) / (2 * half) + 0.5
+
+
+def _corner_angle(direction: str, width: float, height: float) -> float:
+    """CSS angle of the diagonal named by ``direction``, in degrees."""
+    vector = {
+        'to top right': (width, height),
+        'to bottom right': (width, -height),
+        'to bottom left': (-width, -height),
+        'to top left': (-width, height),
+    }[direction]
+    return math.degrees(math.atan2(vector[0], vector[1])) % 360.0
+
+
+def _radial_amount(size: tuple[int, int], shape: str, extent: str) -> np.ndarray:
+    """0 at the center and 1 on the ending shape. Farther pixels stay at 1."""
+    width, height = size
+    ys, xs = _centered(size)
+    half_w = max(width / 2, 1e-6)
+    half_h = max(height / 2, 1e-6)
+    if shape == 'circle':
+        if extent == 'closest-side':
+            radius = min(half_w, half_h)
+        elif extent == 'farthest-side':
+            radius = max(half_w, half_h)
+        else:
+            radius = math.hypot(half_w, half_h)
+        distance = np.sqrt(xs ** 2 + ys ** 2) / radius
+    else:
+        scale = math.sqrt(2.0) if extent in ('closest-corner', 'farthest-corner') else 1.0
+        distance = np.sqrt((xs / (half_w * scale)) ** 2 + (ys / (half_h * scale)) ** 2)
     return np.clip(distance, 0.0, 1.0)
 
 

@@ -61,6 +61,37 @@ def test_grid_rowspan_covers_the_rows_and_the_gap():
     assert (top.rect.h, bottom.rect.y, bottom.rect.h) == (35, 45, 35)
 
 
+def test_grid_gives_grown_space_back_when_the_window_shrinks():
+    grid = GridContainer(300, 80, spacing=0, padding=0, h_align=ALIGN_LEFT, v_align=ALIGN_TOP)
+    flex = Widget(
+        rect=pygame.FRect(0, 0, 40, 20),
+        min_size=(40, 20),
+        max_size=(400, 80),
+        growth_rate=(1, 0),
+        shrink_rate=(1, 0),
+        background=fill((20, 20, 20)),
+    )
+    rigid = Widget(
+        rect=pygame.FRect(0, 0, 30, 16),
+        min_size=(30, 16),
+        max_size=(400, 80),
+        background=fill((40, 40, 40)),
+    )
+    grid.add(flex, column=0, row=0)
+    grid.add(rigid, column=0, row=1)
+    grid.update(0)
+    grown = flex.rect.w
+    assert grown > 100
+
+    grid.min_size = (90, 80)
+    grid.rect = pygame.FRect(0, 0, 90, 80)
+    grid.update(0)
+    assert grid.rect.w == 90
+    assert flex.rect.w == 90
+    grid.update(0)
+    assert flex.rect.w == 90
+
+
 def test_grid_rejects_a_missing_or_empty_span():
     grid = GridContainer(40, 40)
     box = _box(10, 10)

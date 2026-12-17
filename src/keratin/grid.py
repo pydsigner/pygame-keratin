@@ -73,7 +73,9 @@ class GridContainer(Container[GridLocation]):
 
     A child covers one cell unless ``columnspan`` or ``rowspan`` says
     otherwise. ``h_align`` and ``v_align`` place a child within its span when
-    the span is larger than the child's maximum size.
+    the span is larger than the child's maximum size. Track sizes start from
+    the size each child had before this grid stretched it, so a smaller grid
+    on a later pass gives that extra space back.
     """
 
     def __init__(self,
@@ -87,6 +89,12 @@ class GridContainer(Container[GridLocation]):
         self.spacing = spacing
         self.h_align: AlignHorizontal = h_align
         self.v_align: AlignVertical = v_align
+        # Requested size is what the child had before this grid stretched it.
+        # Placed size is what this grid assigned. While they still match, the
+        # requested size stays put, so a later smaller pass can give the extra
+        # space back.
+        self._requested_size: dict[Widget, tuple[float, float]] = {}
+        self._placed: dict[Widget, tuple[float, float]] = {}
 
     def add(self, child: Widget | typing.Iterable[Widget], **location: typing.Unpack[GridLocation]):
         """Add ``child`` at ``column`` and ``row``.
@@ -100,14 +108,29 @@ class GridContainer(Container[GridLocation]):
         _grid_cell(location)
         super().add(child, **location)
 
+    def _requested(self, child: Widget) -> tuple[float, float]:
+        """Size to measure, ignoring space this grid assigned on an earlier pass."""
+        size = (child.rect.w, child.rect.h)
+        if self._placed.get(child) != size:
+            self._requested_size[child] = size
+        return self._requested_size[child]
+
     def update(self, dt: float):
         super().update(dt)
         if self.dirty != DIRTY_LAYOUT:
             return
 
-        cells = [(child, *_grid_cell(location)) for child, location in self.children.items()]
-        n_columns = max((column + columnspan for _, column, _, columnspan, _ in cells), default=0)
-        n_rows = max((row + rowspan for _, _, row, _, rowspan in cells), default=0)
+        for gone in [child for child in self._requested_size if child not in self.children]:
+            del self._requested_size[gone]
+            self._placed.pop(gone, None)
+
+        cells = []
+        for child, location in self.children.items():
+            column, row, columnspan, rowspan = _grid_cell(location)
+            req_w, req_h = self._requested(child)
+            cells.append((child, column, row, columnspan, rowspan, req_w, req_h))
+        n_columns = max((column + columnspan for _, column, _, columnspan, *_rest in cells), default=0)
+        n_rows = max((row + rowspan for _, _, row, _, rowspan, *_rest in cells), default=0)
 
         columns_curr = np.zeros(n_columns)
         columns_min = np.zeros(n_columns)
@@ -120,32 +143,32 @@ class GridContainer(Container[GridLocation]):
         rows_shrink = np.full(n_rows, np.inf)
         rows_grow = np.zeros(n_rows)
 
-        for child, col, row, columnspan, rowspan in cells:
+        for child, col, row, columnspan, rowspan, req_w, req_h in cells:
             # Single-cell widgets size their own track. Spans are applied after.
             if rowspan == 1:
-                rows_curr[row] = max(rows_curr[row], child.rect.h)
+                rows_curr[row] = max(rows_curr[row], req_h)
                 rows_min[row] = max(rows_min[row], child.min_height)
                 rows_max[row] = max(rows_max[row], child.max_height)
                 rows_shrink[row] = min(rows_shrink[row], child.shrink_rate[1])
                 rows_grow[row] = max(rows_grow[row], child.growth_rate[1])
             if columnspan == 1:
-                columns_curr[col] = max(columns_curr[col], child.rect.w)
+                columns_curr[col] = max(columns_curr[col], req_w)
                 columns_min[col] = max(columns_min[col], child.min_width)
                 columns_max[col] = max(columns_max[col], child.max_width)
                 columns_shrink[col] = min(columns_shrink[col], child.shrink_rate[0])
                 columns_grow[col] = max(columns_grow[col], child.growth_rate[0])
 
         _absorb_spans(
-            [(col, columnspan, child.rect.w, child.min_width, child.max_width,
+            [(col, columnspan, req_w, child.min_width, child.max_width,
               child.shrink_rate[0], child.growth_rate[0])
-             for child, col, _row, columnspan, _rowspan in cells],
+             for child, col, _row, columnspan, _rowspan, req_w, _req_h in cells],
             (columns_curr, columns_min, columns_max, columns_shrink, columns_grow),
             self.spacing,
         )
         _absorb_spans(
-            [(row, rowspan, child.rect.h, child.min_height, child.max_height,
+            [(row, rowspan, req_h, child.min_height, child.max_height,
               child.shrink_rate[1], child.growth_rate[1])
-             for child, _col, row, _columnspan, rowspan in cells],
+             for child, _col, row, _columnspan, rowspan, _req_w, req_h in cells],
             (rows_curr, rows_min, rows_max, rows_shrink, rows_grow),
             self.spacing,
         )
@@ -239,7 +262,7 @@ class GridContainer(Container[GridLocation]):
         self.rect = new_rect
 
         # Move/resize children to fit the grid
-        for child, col, row, columnspan, rowspan in cells:
+        for child, col, row, columnspan, rowspan, _req_w, _req_h in cells:
             cell_x = self.padding[0] + sum(column_sizes[:col]) + self.spacing * col
             cell_y = self.padding[1] + sum(row_sizes[:row]) + self.spacing * row
             span_w = sum(column_sizes[col:col + columnspan]) + self.spacing * (columnspan - 1)
@@ -267,3 +290,4 @@ class GridContainer(Container[GridLocation]):
                 child_w,
                 child_h
             )
+            self._placed[child] = (child.rect.w, child.rect.h)
