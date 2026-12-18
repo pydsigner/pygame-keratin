@@ -139,7 +139,7 @@ class PackContainer(Container[PackLocation]):
         super().__init__(w, h, **kw)
         self.spacing = spacing
 
-    def add(self, child: Widget | typing.Iterable[Widget], **location: typing.Unpack[PackLocation]):
+    def add(self, child: Widget, **location: typing.Unpack[PackLocation]):
         """Add ``child`` packed at ``x`` and ``y``.
 
         Raises:

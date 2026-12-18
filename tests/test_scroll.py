@@ -69,7 +69,8 @@ def test_slider_drag_maps_the_pointer():
 def test_scroll_stacks_and_clips_hits():
     scroller = ScrollContainer(100, 80, spacing=0, padding=0, bar_size=10)
     boxes = [_box(80, 40, focusable=True) for _ in range(5)]
-    scroller.add(boxes)
+    for box in boxes:
+        scroller.add(box)
     scroller.update(0)
     assert scroller.content_size[1] == 200
     assert scroller.max_scroll_y == 120
@@ -113,7 +114,8 @@ def test_scroll_wheel_and_horizontal_bar():
 def test_scroll_horizontal_row():
     scroller = ScrollContainer(80, 100, spacing=0, padding=0, bar_size=10, horizontal=True)
     boxes = [_box(40, 80, focusable=True) for _ in range(5)]
-    scroller.add(boxes)
+    for box in boxes:
+        scroller.add(box)
     scroller.update(0)
     assert scroller.content_size[0] == 200
     assert scroller.max_scroll_x == 120
@@ -161,7 +163,8 @@ def test_scroll_horizontal_stretches_height_and_can_switch():
 
     column = ScrollContainer(200, 200, spacing=0, padding=0, bar_size=10)
     first, second = _box(40, 30), _box(40, 30)
-    column.add((first, second))
+    column.add(first)
+    column.add(second)
     column.update(0)
     assert (second.rect.x, second.rect.y) == (0, 30)
     column.horizontal = True

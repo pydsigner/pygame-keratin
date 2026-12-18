@@ -38,20 +38,14 @@ class Container[T = _ChildLocation](Widget):
         self.children: dict[Widget, T] = {}
         self.rect = pygame.FRect(0, 0, w, h)
 
-    def add(self, child: Widget | typing.Iterable[Widget], **location: typing.Unpack[T]):  # pyright: ignore[reportGeneralTypeIssues]
-        """Add ``child``, or each widget in ``child``, with the same placement.
+    def add(self, child: Widget, **location: typing.Unpack[T]):  # pyright: ignore[reportGeneralTypeIssues]
+        """Add ``child`` to the Container at the specified location.
 
-        Options depend on the container. A grid takes ``column`` and ``row``.
-        A pack takes ``x`` and ``y``. The child is registered before its
-        parent is set, so a stylesheet can see the new sibling while it
-        restyles the child.
+        The child is registered before its parent is set, so a stylesheet can
+        see the new sibling while it restyles the child.
         """
-        if isinstance(child, Widget):
-            self.children[child] = typing.cast(T, dict(location))
-            child.parent = self
-        else:
-            for c in child:
-                self.add(c, **location)
+        self.children[child] = typing.cast(T, dict(location))
+        child.parent = self
 
     def remove(self, child: Widget | typing.Iterable[Widget]):
         if isinstance(child, Widget):

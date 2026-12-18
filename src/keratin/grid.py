@@ -96,7 +96,7 @@ class GridContainer(Container[GridLocation]):
         self._requested_size: dict[Widget, tuple[float, float]] = {}
         self._placed: dict[Widget, tuple[float, float]] = {}
 
-    def add(self, child: Widget | typing.Iterable[Widget], **location: typing.Unpack[GridLocation]):
+    def add(self, child: Widget, **location: typing.Unpack[GridLocation]):
         """Add ``child`` at ``column`` and ``row``.
 
         ``columnspan`` and ``rowspan`` default to 1.
