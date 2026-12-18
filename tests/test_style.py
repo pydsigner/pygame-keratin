@@ -11,9 +11,9 @@ from keratin.button import (
     BUTTON_NORMAL,
     BUTTON_PRESSED,
     Button,
-    TextButton,
     RadioButton,
     RadioGroup,
+    TextButton,
 )
 from keratin.container import Container
 from keratin.grid import GridContainer

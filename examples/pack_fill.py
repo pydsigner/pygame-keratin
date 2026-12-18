@@ -2,10 +2,16 @@ import sys
 
 import pygame
 
-from keratin.background import GradientLayer, Background, fill
+from keratin.background import Background, GradientLayer, fill
 from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, TextButton
 from keratin.pack import FILL_BOTH, FILL_X, FILL_Y, PackContainer
-from keratin.widget import ALIGN_BOTTOM, ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT, ALIGN_TOP
+from keratin.widget import (
+    ALIGN_BOTTOM,
+    ALIGN_CENTER,
+    ALIGN_LEFT,
+    ALIGN_RIGHT,
+    ALIGN_TOP,
+)
 
 # Header and footer fill the width. The rail fills the open height on the right.
 # The two body buttons expand and fill both ways, sharing the leftover width.

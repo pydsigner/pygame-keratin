@@ -4,7 +4,7 @@ import sys
 import pygame
 
 from keratin.background import Background, RadialGradientLayer, fill
-from keratin.button import TextButton, Button
+from keratin.button import Button, TextButton
 from keratin.grid import GridContainer
 from keratin.label import Label
 from keratin.style import StyleManager

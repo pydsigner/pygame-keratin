@@ -217,7 +217,7 @@ class Background:
     def __init__(self, *layers: Layer, radius: int = 0):
         self._layers = list(layers)
         self._radius = max(0, int(radius))
-        self._owner: 'Widget | None' = None
+        self._owner: Widget | None = None
         self._on_change: typing.Callable[[], None] | None = None
         self._cache: _Cache = {}
 
