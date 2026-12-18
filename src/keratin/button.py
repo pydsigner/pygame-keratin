@@ -81,7 +81,7 @@ class Button(Container):
     @Widget.rect.setter
     def rect(self, value: pygame.FRect):
         self._assign_rect(value)
-        if getattr(self, 'children', None):
+        if self.children:
             self._place_content()
 
     def _child(self) -> Widget:

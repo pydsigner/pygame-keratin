@@ -15,7 +15,7 @@ from keratin.background import (
     RadialGradientLayer,
     RectGradientLayer,
 )
-from keratin.button import Button, ButtonContainer
+from keratin.button import Button, TextButton
 from keratin.container import Container
 from keratin.entry import Entry
 from keratin.font import pygame_font, render_text
@@ -93,9 +93,9 @@ def test_label_inherits_outline_and_button_container_holds_a_widget():
     assert label.text_image.get_width() >= plain_width + 4
 
     box = Widget(rect=pygame.FRect(0, 0, 30, 12))
-    host = ButtonContainer(box, lambda _event: None)
+    host = Button(box, lambda _event: None)
     assert box in host.children
-    button = Button('Go', lambda _event: None)
+    button = TextButton('Go', lambda _event: None)
     assert button.text == 'Go'
     field = Entry('Ada')
     root.add(field)

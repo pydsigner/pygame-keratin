@@ -6,8 +6,13 @@ os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
 
 import pygame
 
-from keratin.background import ColorLayer, GradientLayer, RadialGradientLayer, RectGradientLayer
-from keratin.button import Button
+from keratin.background import (
+    ColorLayer,
+    GradientLayer,
+    RadialGradientLayer,
+    RectGradientLayer,
+)
+from keratin.button import TextButton
 from keratin.style import StyleManager
 
 pygame.init()
@@ -38,7 +43,7 @@ button:hover {
 def test_stylesheet_builds_stops_padding_and_font():
     manager = StyleManager()
     manager.parse(SHEET)
-    button = manager.new(Button)('Save', _noop)
+    button = manager.new(TextButton)('Save', _noop)
     layer = button.background.layers[0]
     assert isinstance(layer, GradientLayer)
     assert layer.direction == 90
@@ -73,7 +78,7 @@ def test_load_reads_a_css_file(tmp_path: pathlib.Path):
     path.write_text('button { color: navy; }\n', encoding='utf-8')
     manager = StyleManager()
     manager.load(path)
-    button = manager.new(Button)('Save', _noop)
+    button = manager.new(TextButton)('Save', _noop)
     assert button.color == (0, 0, 128, 255)
 
 
@@ -81,7 +86,7 @@ def test_gallery_stylesheet_loads():
     path = pathlib.Path(__file__).parents[1] / 'examples' / 'gallery_styles.css'
     manager = StyleManager()
     manager.load(path)
-    button = manager.new(Button, '.fancy')('Fancy', _noop)
+    button = manager.new(TextButton, '.fancy')('Fancy', _noop)
     layer = button.background.layers[0]
     assert isinstance(layer, RectGradientLayer)
     assert layer.radius == 16

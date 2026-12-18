@@ -35,8 +35,8 @@ class Container[T = _ChildLocation](Widget):
 
     def __init__(self, w: float, h: float, **kw):
         super().__init__(**kw)
-        self.rect = pygame.FRect(0, 0, w, h)
         self.children: dict[Widget, T] = {}
+        self.rect = pygame.FRect(0, 0, w, h)
 
     def add(self, child: Widget | typing.Iterable[Widget], **location: typing.Unpack[T]):  # pyright: ignore[reportGeneralTypeIssues]
         """Add ``child``, or each widget in ``child``, with the same placement.

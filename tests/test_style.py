@@ -11,7 +11,7 @@ from keratin.button import (
     BUTTON_NORMAL,
     BUTTON_PRESSED,
     Button,
-    ButtonContainer,
+    TextButton,
     RadioButton,
     RadioGroup,
 )
@@ -36,7 +36,7 @@ def test_cascade_matches_the_sketch():
     manager.add('.main-menu button', font_size=22, padding=10)
     manager.add('.negative', color='red')
     container = manager.new(GridContainer, '.main-menu')(800, 600)
-    button = manager.new(Button, '.negative', container, column=0, row=0)('Cancel', _noop)
+    button = manager.new(TextButton, '.negative', container, column=0, row=0)('Cancel', _noop)
     assert button.color == 'red'
     assert _label(button).color == 'red'
     assert button.padding == (10, 10)
@@ -52,11 +52,11 @@ def test_specificity_source_order_and_caller_kwargs():
     manager.add('.negative', padding=4)
     manager.add('.main-menu button', padding=10, font_size=22)
     container = manager.new(GridContainer, '.main-menu')(200, 100)
-    styled = manager.new(Button, '.negative', container, column=0, row=0)('No', _noop)
+    styled = manager.new(TextButton, '.negative', container, column=0, row=0)('No', _noop)
     # (0, 1, 1) from ".main-menu button" beats (0, 1, 0) from ".negative".
     assert styled.padding == (10, 10)
     explicit = manager.new(
-        Button, '.negative', container, column=0, row=1,
+        TextButton, '.negative', container, column=0, row=1,
     )('Keep', _noop, padding=3)
     assert explicit.padding == (3, 3)
     manager.add('.negative', padding=8)
@@ -71,7 +71,7 @@ def test_parent_and_tag_changes_reapply_rules():
     manager.add('.positive', color='blue')
     menu = manager.new(GridContainer, '.main-menu')(200, 100)
     other = manager.new(GridContainer, '.other')(200, 100)
-    button = manager.new(Button, '.negative', menu, column=0, row=0)('No', _noop)
+    button = manager.new(TextButton, '.negative', menu, column=0, row=0)('No', _noop)
     assert button.padding == (10, 10)
     menu.remove(button)
     other.add(button, column=0, row=0)
@@ -83,7 +83,7 @@ def test_parent_and_tag_changes_reapply_rules():
     assert button.color == 'blue'
     button.tags.clear()
     assert button.color == (255, 255, 255)
-    adopted = Button('Later', _noop)
+    adopted = TextButton('Later', _noop)
     menu.add(adopted, column=1, row=0)
     assert adopted.style_manager is manager
     assert adopted.padding == (10, 10)
@@ -97,11 +97,11 @@ def test_child_descendant_and_sibling_combinators():
     manager.add('.menu label', color='purple')
     manager.add('.first + button', background=fill('green'))
     menu = manager.new(Container, '.menu')(300, 200)
-    direct = manager.new(Button, '.first', menu)('Top', _noop)
-    second = manager.new(Button, '', menu)('Next', _noop)
+    direct = manager.new(TextButton, '.first', menu)('Top', _noop)
+    second = manager.new(TextButton, '', menu)('Next', _noop)
     nested = manager.new(Container, '')(100, 80)
     menu.add(nested)
-    buried = manager.new(Button, '', nested)('Deep', _noop)
+    buried = manager.new(TextButton, '', nested)('Deep', _noop)
     assert direct.padding == (7, 7)
     assert buried.padding == (0, 0)
     assert buried.color == 'purple'
@@ -119,7 +119,7 @@ def test_type_names_ids_and_not():
     assert grid.padding == (6, 6)
     group = RadioGroup()
     radio = manager.new(RadioButton, '.negative')('A', group)
-    plain = manager.new(Button, '#save')('Save', _noop)
+    plain = manager.new(TextButton, '#save')('Save', _noop)
     assert radio.padding == (0, 0)
     assert radio.color == (255, 255, 255)
     assert plain.css_id == 'save'
@@ -146,7 +146,7 @@ def test_rejected_selectors_and_properties():
     else:
         raise AssertionError('expected a combinator subject to be rejected')
     menu = manager.new(GridContainer, '.menu')(40, 40)
-    made = manager.new(Button, '.negative', menu, column=0, row=0)('X', _noop)
+    made = manager.new(TextButton, '.negative', menu, column=0, row=0)('X', _noop)
     assert made.text == 'X'
     try:
         manager.add('.negative', colour='red')
@@ -162,7 +162,7 @@ def test_hover_and_pressed_rules_replace_the_state_dict():
     manager.add('button:hover', background=fill('blue'))
     manager.add('button:pressed', background=fill('red'))
     manager.add('button:hover label', color='blue')
-    button = manager.new(Button, '')('Go', _noop)
+    button = manager.new(TextButton, '')('Go', _noop)
     assert button.background == fill('white')
     assert button.padding == (4, 4)
     assert _label(button).color != 'blue'
@@ -180,7 +180,7 @@ def test_hover_and_pressed_rules_replace_the_state_dict():
 
 def test_root_font_family_reaches_a_button_label():
     root = Container(200, 80, font_family='freesans', font_size=19)
-    button = Button('OK', _noop)
+    button = TextButton('OK', _noop)
     root.add(button)
     assert button.font_family == 'freesans'
     assert _label(button).font_family == 'freesans'
@@ -196,9 +196,9 @@ def test_root_font_family_reaches_a_button_label():
 
 def test_button_container_hover_uses_a_pseudo_class():
     manager = StyleManager()
-    manager.add('button-container:hover', background=fill('blue'))
+    manager.add('button:hover', background=fill('blue'))
     badge = Widget(rect=pygame.FRect(0, 0, 24, 16))
-    button = manager.new(ButtonContainer)(badge, _noop)
+    button = manager.new(Button)(badge, _noop)
     assert button.background != fill('blue')
     button.state = BUTTON_HOVER
     assert button.background == fill('blue')
