@@ -2,6 +2,7 @@ button {
     padding: 10px 16px;
     background-color: #2463ba;
     border-radius: 12px;
+    border: 2px solid #d7e6ff;
 }
 
 text-button {
@@ -49,6 +50,7 @@ button label {
 button.fancy {
     background: rect-gradient(16px, #1c365c 0%, #3a7ed6 50%, #1c2430 100%);
     border-radius: 16px;
+    border: 2px solid #e8b848;
 }
 
 button.fancy:hover {

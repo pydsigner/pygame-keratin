@@ -128,3 +128,4 @@ class Label(Widget):
             return
         super().draw()
         self.image.blit(self.text_image, self.inner_rect)
+        self._paint_border()

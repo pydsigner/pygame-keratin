@@ -15,7 +15,7 @@ from keratin.background import (
     RadialGradientLayer,
     RectGradientLayer,
 )
-from keratin.button import Button, TextButton
+from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, Button, TextButton
 from keratin.container import Container
 from keratin.entry import Entry
 from keratin.font import pygame_font, render_text
@@ -38,6 +38,48 @@ def test_color_and_radius_follow_the_rect():
     widget.draw()
     assert widget.image.get_size() == (20, 20)
     assert widget.image.get_at((10, 10)).a == 255
+
+
+def test_border_follows_the_rounded_corner():
+    widget = Widget(
+        rect=pygame.FRect(0, 0, 40, 40),
+        background=Background(ColorLayer((255, 0, 0, 255)), radius=12),
+        border_width=3,
+        border_color=(255, 255, 255),
+    )
+    widget.draw()
+    assert widget.image.get_at((0, 0)).a == 0
+    assert widget.image.get_at((20, 1))[:3] == (255, 255, 255)
+    assert widget.image.get_at((20, 20))[:3] == (255, 0, 0)
+
+
+def test_rounded_button_ignores_the_cut_corner():
+    clicks: list[pygame.event.Event] = []
+    face = Background(ColorLayer((0, 0, 255, 255)), radius=16)
+    button = TextButton(
+        'Go',
+        clicks.append,
+        backgrounds={BUTTON_NORMAL: face, BUTTON_HOVER: face, BUTTON_PRESSED: face},
+    )
+    button.rect = pygame.FRect(0, 0, 40, 40)
+
+    button.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=(1, 1)), False)
+    assert button.state == BUTTON_NORMAL
+    button.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=(20, 20)), False)
+    assert button.state == BUTTON_HOVER
+
+    button.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(1, 1), button=1), False)
+    assert button.state != BUTTON_PRESSED
+    button.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(20, 20), button=1), False)
+    assert button.state == BUTTON_PRESSED
+    button.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(1, 1), button=1), False)
+    assert clicks == []
+    assert button.state == BUTTON_NORMAL
+
+    button.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(20, 20), button=1), False)
+    button.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(20, 20), button=1), False)
+    assert len(clicks) == 1
+    assert button.state == BUTTON_HOVER
 
 
 def test_vertical_gradient_tracks_the_rect_height():

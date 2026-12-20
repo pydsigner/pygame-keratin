@@ -185,6 +185,7 @@ class ScrollContainer(Container):
                 continue
             bar.draw()
             self.image.blit(bar.image, bar.rect)
+        self._paint_border()
 
     def handle_event(self, event: pygame.event.Event, received: bool) -> bool:
         """Scroll with the wheel, let the bars drag, and clip clicks to the viewport."""

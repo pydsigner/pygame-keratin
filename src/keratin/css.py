@@ -5,7 +5,9 @@ fields, box size, and one background. ``width`` and ``height`` set ``rect``.
 ``min-size`` and ``max-size`` are width then height; the longhands
 ``min-width``, ``min-height``, ``max-width``, and ``max-height`` set one
 axis. ``growth-rate`` and ``shrink-rate`` are one number for both axes, or
-width then height. ``linear-gradient()``, ``radial-gradient()``, and
+width then height. ``border``, ``border-width``, ``border-color``, and
+``border-style`` set a uniform stroke. The style is ``solid`` or ``none``.
+``linear-gradient()``, ``radial-gradient()``, and
 ``rect-gradient()`` build :class:`~keratin.background.GradientLayer`,
 :class:`~keratin.background.RadialGradientLayer`, and
 :class:`~keratin.background.RectGradientLayer`. Stop positions are
@@ -39,10 +41,20 @@ _BOX = frozenset({
     'min-size', 'max-size',
     'growth-rate', 'shrink-rate',
 })
+_BORDER = frozenset({'border', 'border-width', 'border-color', 'border-style'})
+_BORDER_STYLES = frozenset({'solid', 'none'})
 _Token = tinycss2.ast.Node
 _EXTENTS = frozenset({'closest-side', 'farthest-side', 'closest-corner', 'farthest-corner'})
 _SHAPES = frozenset({'circle', 'ellipse'})
 _WEIGHTS = {'normal': 400, 'bold': 700}
+_SIMPLE: dict[str, typing.Callable[[list[_Token]], tuple[str, object]]] = {
+    'color': lambda tokens: ('color', _color(tokens)),
+    'padding': lambda tokens: ('padding', _padding(tokens)),
+    'font-family': lambda tokens: ('font_family', _font_family(tokens)),
+    'font-size': lambda tokens: ('font_size', _whole_pixels(_one(tokens), 'font-size')),
+    'font-weight': lambda tokens: ('font_weight', _font_weight(tokens)),
+    'font-style': lambda tokens: ('font_italic', _font_style(tokens)),
+}
 
 
 def parse_stylesheet(text: str) -> list[tuple[str, dict[str, object]]]:
@@ -68,6 +80,7 @@ def parse_stylesheet(text: str) -> list[tuple[str, dict[str, object]]]:
 
 def _declarations(content: typing.Iterable[_Token]) -> dict[str, object]:
     background = _BackgroundRule()
+    border = _BorderRule()
     props: dict[str, object] = {}
     parsed = tinycss2.parse_declaration_list(content, skip_comments=True, skip_whitespace=True)
     for item in parsed:
@@ -77,32 +90,31 @@ def _declarations(content: typing.Iterable[_Token]) -> dict[str, object]:
             continue
         if item.important:
             raise ValueError(f'{item.name} does not accept !important')
-        _apply_declaration(props, background, item.name, _bare(item.value))
+        _apply_declaration(props, background, border, item.name, _bare(item.value))
     built = background.build()
     if built is not None:
         props['background'] = built
+    border.apply(props)
     return props
 
 
 def _apply_declaration(props: dict[str, object],
                        background: '_BackgroundRule',
+                       border: '_BorderRule',
                        name: str,
                        tokens: list[_Token]) -> None:
     if name in _BOX:
         props.update(_box(name, tokens))
-    elif name == 'color':
-        props['color'] = _color(tokens)
-    elif name == 'padding':
-        props['padding'] = _padding(tokens)
-    elif name == 'font-family':
-        props['font_family'] = _font_family(tokens)
-    elif name == 'font-size':
-        props['font_size'] = _whole_pixels(_one(tokens), 'font-size')
-    elif name == 'font-weight':
-        props['font_weight'] = _font_weight(tokens)
-    elif name == 'font-style':
-        props['font_italic'] = _font_style(tokens)
-    elif name == 'background':
+        return
+    if name in _BORDER:
+        border.take(name, tokens)
+        return
+    writer = _SIMPLE.get(name)
+    if writer is not None:
+        key, value = writer(tokens)
+        props[key] = value
+        return
+    if name == 'background':
         background.shorthand(tokens)
     elif name == 'background-color':
         background.color = ColorLayer(_color(tokens))
@@ -139,6 +151,89 @@ class _BackgroundRule:
             layers.append(self.color)
         layers.extend(self.images)
         return Background(*layers, radius=0 if self.radius is None else self.radius)
+
+
+class _BorderRule:
+    """Uniform border gathered from one CSS rule."""
+
+    def __init__(self) -> None:
+        self.width: int | None = None
+        self.color: _Color | None = None
+        self.style: str | None = None
+
+    def take(self, name: str, tokens: list[_Token]) -> None:
+        """Read one border declaration. A later declaration replaces that part."""
+        if name == 'border':
+            self.width, self.color, self.style = _border_shorthand(tokens)
+            return
+        if name == 'border-width':
+            self.width = _border_width(tokens)
+            return
+        if name == 'border-color':
+            self.color = _color(tokens)
+            return
+        self.style = _border_style(tokens)
+
+    def apply(self, props: dict[str, object]) -> None:
+        """Write the border parts this rule set onto ``props``."""
+        if self.style == 'none':
+            props['border_width'] = 0
+        elif self.width is not None:
+            props['border_width'] = self.width
+        if self.color is not None:
+            props['border_color'] = self.color
+
+
+def _border_shorthand(tokens: list[_Token]) -> tuple[int | None, _Color | None, str]:
+    width: int | None = None
+    color: _Color | None = None
+    style: str | None = None
+    if _ident(tokens) == 'none':
+        return 0, None, 'none'
+    for token in tokens:
+        if _is_border_length(token):
+            if width is not None:
+                raise ValueError('border takes one width')
+            width = _whole_pixels(token, 'border')
+            continue
+        word = token.value.lower() if isinstance(token, tinycss2.ast.IdentToken) else None
+        if word in _BORDER_STYLES:
+            if style is not None:
+                raise ValueError('border takes one style')
+            style = word
+            continue
+        if word in ('dashed', 'dotted', 'double', 'groove', 'ridge', 'inset', 'outset', 'hidden'):
+            raise ValueError(f'unsupported border style {word!r}')
+        if color is not None:
+            raise ValueError('border takes one color')
+        color = _color([token])
+    if style is None:
+        raise ValueError('border needs a style of solid or none')
+    if style == 'none':
+        return 0, color, style
+    return width, color, style
+
+
+def _border_width(tokens: list[_Token]) -> int:
+    if not tokens or len(tokens) > 4:
+        raise ValueError('border-width takes one to four lengths')
+    widths = [_whole_pixels(token, 'border-width') for token in tokens]
+    if any(width != widths[0] for width in widths):
+        raise ValueError('border-width must be the same on every side')
+    return widths[0]
+
+
+def _border_style(tokens: list[_Token]) -> str:
+    word = _ident(tokens)
+    if word not in _BORDER_STYLES:
+        raise ValueError('border-style must be solid or none')
+    return word
+
+
+def _is_border_length(token: _Token) -> bool:
+    if isinstance(token, tinycss2.ast.NumberToken):
+        return token.value == 0
+    return isinstance(token, tinycss2.ast.DimensionToken) and token.unit.lower() == 'px'
 
 
 def _background_layers(tokens: list[_Token]) -> tuple[ColorLayer | None, list[Layer]]:

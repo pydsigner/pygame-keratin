@@ -14,8 +14,9 @@ straight to the widget constructor stay as the caller set them.
 
 :meth:`StyleManager.parse` and :meth:`StyleManager.load` read a CSS file for
 the same properties, including ``width``, ``height``, ``min-size``,
-``max-size``, ``growth-rate``, and ``shrink-rate``. Gradients use
-``linear-gradient()``, ``radial-gradient()``, and ``rect-gradient()``.
+``max-size``, ``growth-rate``, ``shrink-rate``, and a uniform ``border``.
+Gradients use ``linear-gradient()``, ``radial-gradient()``, and
+``rect-gradient()``.
 """
 
 import inspect

@@ -185,6 +185,7 @@ class Entry(Widget):
                 self._color,
                 pygame.Rect(int(caret_x), int(y), 1, font.get_height()),
             )
+        self._paint_border()
 
     def _render_text(self) -> None:
         self.text_image = render_text(

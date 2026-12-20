@@ -91,6 +91,8 @@ class Widget:
     ``background`` paints the widget: color, gradient, and image layers, plus
     the corner radius. An image layer can mask the layers under it. The
     background follows ``rect``, so a resize is painted at the new size.
+    ``border_width`` and ``border_color`` draw a stroke inside that same
+    rounded rectangle. The stroke does not inset the content.
 
     Font fields (``font_family``, ``font_size``, ``font_weight``,
     ``font_italic``, ``outline_color``, and ``outline_width``) inherit from
@@ -114,8 +116,10 @@ class Widget:
                  focusable: bool = False,
                  padding: float | tuple[float, float] = 0,
                  rect: pygame.FRect | None = None,
-                 background: Background | None = None,
-                 growth_rate: float | tuple[float, float] = 0.0,
+            background: Background | None = None,
+            border_width: int = 0,
+            border_color: pygame.typing.ColorLike = (0, 0, 0),
+            growth_rate: float | tuple[float, float] = 0.0,
                  shrink_rate: float | tuple[float, float] = 0.0,
                  font_family: str | None = None,
                  font_size: int | None = None,
@@ -141,6 +145,9 @@ class Widget:
                 assigns one.
             background: Layers and corner radius painted by ``draw``. The
                 default is an empty stack, which leaves the widget transparent.
+            border_width: Stroke width in pixels, drawn inside ``rect`` along
+                the background's corner radius. ``0`` draws no border.
+            border_color: Color of that stroke.
             growth_rate: How readily a parent may grow this widget. A single
                 number applies to both axes; a pair is ``(x, y)``.
             shrink_rate: How readily a parent may shrink this widget. Same
@@ -182,6 +189,8 @@ class Widget:
         if rect:
             self.rect = rect
         self.background = background if background is not None else Background()
+        self.border_width = border_width
+        self.border_color = border_color
         self._font_family = font_family
         self._font_size = font_size
         self._font_weight = font_weight
@@ -471,6 +480,46 @@ class Widget:
     def _background_changed(self) -> None:
         self.dirty = max(self.dirty, DIRTY_CONTENT)
 
+    @property
+    def border_width(self) -> int:
+        """Border stroke width in pixels. ``0`` draws no border.
+
+        The stroke is painted inside ``rect`` and follows ``background.radius``.
+        It does not change ``padding`` or ``inner_rect``.
+        """
+        return self._border_width
+    @border_width.setter
+    def border_width(self, value: int):
+        self._border_width = max(0, int(value))
+        self.dirty = max(self.dirty, DIRTY_CONTENT)
+
+    @property
+    def border_color(self) -> tuple[int, int, int, int]:
+        """Border stroke color as ``(r, g, b, a)``."""
+        return self._border_color
+    @border_color.setter
+    def border_color(self, value: pygame.typing.ColorLike):
+        color = pygame.Color(value)
+        self._border_color = (color.r, color.g, color.b, color.a)
+        self.dirty = max(self.dirty, DIRTY_CONTENT)
+
+    def _paint_border(self) -> None:
+        width = self._border_width
+        if width <= 0 or getattr(self, '_rect', None) is None:
+            return
+        size = self.image.get_size()
+        if size[0] <= 0 or size[1] <= 0:
+            return
+        radius = min(self.background.radius, size[0] // 2, size[1] // 2)
+        stroke = min(width, max(1, size[0] // 2), max(1, size[1] // 2))
+        pygame.draw.rect(
+            self.image,
+            self._border_color,
+            pygame.Rect((0, 0), size),
+            width=stroke,
+            border_radius=radius,
+        )
+
     def _inherited(self, name: str, default: typing.Any) -> typing.Any:
         widget: 'Widget | None' = self
         while widget is not None:
@@ -624,6 +673,7 @@ class Widget:
         if not self.visible or self.dirty == DIRTY_NONE:
             return
         self.background.paint(self.image)
+        self._paint_border()
         self.dirty = DIRTY_NONE
 
     def _defocus_descendants(self) -> None:

@@ -217,6 +217,7 @@ class Slider(Widget):
         if self.focused:
             outline = self._fill_color or self._track_color
             pygame.draw.rect(self.image, outline, thumb, width=2, border_radius=thumb_radius)
+        self._paint_border()
 
     def _reclamp(self) -> None:
         clamped = self._clamp(self._value)

@@ -122,6 +122,7 @@ class Container[T = _ChildLocation](Widget):
         for child in self.children:
             child.draw()
             self.image.blit(child.image, child.rect)
+        self._paint_border()
 
     def update(self, dt: float):
         for child in self.children:

@@ -129,6 +129,28 @@ def test_rect_gradient_defaults_to_square_corners():
     assert layer.stops[1].position == 0.62
 
 
+def test_border_shorthand_and_longhands():
+    manager = StyleManager()
+    manager.parse('''
+        widget.box { border: 3px solid #112233; }
+        widget.box.tint { border-color: white; }
+        widget.box.gone { border-style: none; }
+        widget.box.wide { border-width: 4px 4px; }
+    ''')
+    from keratin.widget import Widget
+    box = manager.new(Widget, '.box')()
+    assert box.border_width == 3
+    assert box.border_color == (0x11, 0x22, 0x33, 255)
+    tinted = manager.new(Widget, '.box.tint')()
+    assert tinted.border_width == 3
+    assert tinted.border_color == (255, 255, 255, 255)
+    gone = manager.new(Widget, '.box.gone')()
+    assert gone.border_width == 0
+    wide = manager.new(Widget, '.box.wide')()
+    assert wide.border_width == 4
+    assert wide.border_color == (0x11, 0x22, 0x33, 255)
+
+
 def test_unsupported_css_is_rejected():
     manager = StyleManager()
     try:

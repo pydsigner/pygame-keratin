@@ -32,6 +32,33 @@ BUTTON_HOVER: ButtonState = 1
 BUTTON_PRESSED: ButtonState = 2
 
 
+class RoundedHitMixin:
+    """Hit test that follows the widget's rounded background.
+
+    A point inside ``rect`` but outside ``background.radius`` is not a hit.
+    Radius ``0`` keeps the plain rectangle test.
+    """
+
+    def contains_point(self, pos: tuple[float, float]) -> bool:
+        """Whether screen position ``pos`` lies inside the rounded rectangle."""
+        widget = typing.cast(Widget, self)
+        if getattr(widget, '_rect', None) is None:
+            return False
+        rect = widget.abs_rect
+        if not rect.collidepoint(pos):
+            return False
+        radius = min(float(widget.background.radius), rect.w / 2, rect.h / 2)
+        if radius <= 0:
+            return True
+        x = pos[0] - rect.x
+        y = pos[1] - rect.y
+        cx = radius if x < radius else rect.w - radius if x > rect.w - radius else x
+        cy = radius if y < radius else rect.h - radius if y > rect.h - radius else y
+        dx = x - cx
+        dy = y - cy
+        return dx * dx + dy * dy <= radius * radius
+
+
 def _state_backgrounds(
         value: typing.Mapping[ButtonState, Background] | None,
 ) -> dict[ButtonState, Background]:
@@ -49,14 +76,15 @@ def _state_backgrounds(
     return backgrounds
 
 
-class Button(Container):
+class Button(RoundedHitMixin, Container):
     """Button that displays one child widget.
 
     ``backgrounds`` maps ``BUTTON_NORMAL``, ``BUTTON_HOVER``, and
     ``BUTTON_PRESSED`` to the background shown in that state. Omitted states
     keep the gray defaults. A stylesheet can override those with ``:hover``
-    and ``:pressed`` instead of filling this map. ``command`` is called with
-    the mouse-up event when a press is released over the button.
+    and ``:pressed`` instead of filling this map. Hover and clicks use the
+    rounded rectangle from ``background.radius``. ``command`` is called with
+    the mouse-up event when a press is released over that shape.
     """
 
     def __init__(self,
@@ -144,24 +172,26 @@ class Button(Container):
     def on_mouse_move(self, event: pygame.event.Event, received: bool) -> bool:
         """Track hover unless a press is already in progress. Never consumes the event."""
         if self.state != BUTTON_PRESSED:
-            if self.abs_rect.collidepoint(event.pos):
+            if self.contains_point(event.pos):
                 self.state = BUTTON_HOVER
             else:
                 self.state = BUTTON_NORMAL
         return False
 
     def on_mouse_release(self, event: pygame.event.Event, received: bool) -> bool:
-        """Finish a press, invoke ``command``, and consume the event."""
-        if self.state == BUTTON_PRESSED:
-            self.state = BUTTON_NORMAL
+        """Finish a press, invoke ``command`` when released over the button, and consume the event."""
+        if self.state != BUTTON_PRESSED:
+            return False
+        inside = self.contains_point(event.pos)
+        self.state = BUTTON_HOVER if inside else BUTTON_NORMAL
+        if inside:
             self.command(event)
-            return True
-        return False
+        return True
 
     def on_click(self, event: pygame.event.Event, received: bool) -> bool:
-        """Start a press on an unhandled left click inside the button."""
+        """Start a press on an unhandled left click inside the rounded button."""
         self.on_mouse_move(event, received)
-        if not received and event.button == 1 and self.abs_rect.collidepoint(event.pos):
+        if not received and event.button == 1 and self.contains_point(event.pos):
             self.state = BUTTON_PRESSED
             return True
         return False
