@@ -38,12 +38,13 @@ class Container[T = _ChildLocation](Widget):
     def __init__(self, **kw):
         """Create a container.
 
-        Position and size come from ``Widget``: ``rect``, or ``x``, ``y``,
-        ``width``, and ``height``. Left unset, the container stays without a
-        rectangle until a parent or the caller assigns one.
+        If dimensions are not specified, the container will begin with zero
+        size.
         """
         super().__init__(**kw)
         self.children: dict[Widget, T] = {}
+        if not hasattr(self, '_rect'):
+            self.rect = pygame.FRect(0, 0, 0, 0)
 
     def add(self, child: Widget, **location: typing.Unpack[T]):  # pyright: ignore[reportGeneralTypeIssues]
         """Add ``child`` to the Container at the specified location.
