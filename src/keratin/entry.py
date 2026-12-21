@@ -92,12 +92,49 @@ class Entry(Widget):
             self._render_text()
             self._apply_font_metrics()
 
+    def _padding_changed(self) -> None:
+        super()._padding_changed()
+        if hasattr(self, '_auto_height'):
+            self._apply_font_metrics()
+
+    def _scale_metrics(self, ratio: float) -> None:
+        natural_width = (
+            hasattr(self, '_rect') and self._auto_width and self.rect.w == self.min_width
+        )
+        natural_height = (
+            hasattr(self, '_rect') and self._auto_height and self.rect.h == self.min_height
+        )
+        super()._scale_metrics(ratio)
+        if hasattr(self, '_text'):
+            self._apply_font_metrics()
+            self._render_text()
+            if getattr(self, '_rect', None) is None:
+                return
+            width = self.min_width if natural_width else self.rect.w
+            height = self.min_height if natural_height else self.rect.h
+            if width != self.rect.w or height != self.rect.h:
+                self.rect = pygame.FRect(self.rect.x, self.rect.y, width, height)
+
     def _apply_font_metrics(self) -> None:
         font = widget_font(self)
         if self._auto_height:
             self.min_height = font.get_height() + self.padding[1] * 2
         if self._auto_width:
             self.min_width = font.size('00000000')[0] + self.padding[0] * 2
+        self._fit_to_minimum()
+
+    def _fit_to_minimum(self) -> None:
+        """Grow an auto-sized field so the current minimum still fits."""
+        if getattr(self, '_rect', None) is None:
+            return
+        width = self.rect.w
+        height = self.rect.h
+        if self._auto_width:
+            width = max(width, self.min_width)
+        if self._auto_height:
+            height = max(height, self.min_height)
+        if width != self.rect.w or height != self.rect.h:
+            self.rect = pygame.FRect(self.rect.x, self.rect.y, width, height)
 
     @property
     def color(self) -> pygame.typing.ColorLike:
