@@ -27,7 +27,7 @@ def test_scale_resizes_fonts_and_keeps_stylesheet_padding_on_restyle():
     bar.add(button, x=ALIGN_LEFT, y=ALIGN_CENTER)
     bar.style_manager = manager
 
-    bar.set_scale(1.5)
+    bar.scale = 1.5
 
     assert bar.font_size == 36
     assert bar.spacing == 30
@@ -47,20 +47,20 @@ def test_rescaling_a_label_keeps_its_box_around_the_text():
     bar = PackContainer(width=400, height=48, font_size=24)
     label = Label('Strength Remaining: 10')
     bar.add(label, x=ALIGN_LEFT, y=ALIGN_CENTER)
-    bar.set_scale(2.0)
+    bar.scale = 2.0
     wide = label.rect.w
     tall = label.rect.h
     assert wide == label.text_image.get_width()
     assert tall == label.text_image.get_height()
 
-    bar.set_scale(1.2)
+    bar.scale = 1.2
     assert label.font_size == 29
     assert label.rect.w == label.text_image.get_width()
     assert label.rect.h == label.text_image.get_height()
     assert label.rect.w < wide
     assert label.rect.h < tall
 
-    bar.set_scale(2.0)
+    bar.scale = 2.0
     assert label.rect.w == label.text_image.get_width()
     assert label.rect.h == label.text_image.get_height()
     assert label.rect.w == wide
@@ -72,7 +72,7 @@ def test_scaled_multiline_label_keeps_its_wrap_width():
     label.rect = label.rect.copy()
     label.rect = pygame.FRect(0, 0, 120, label.rect.h)
     wide = label.rect.w
-    label.set_scale(1.5)
+    label.scale = 1.5
     assert label.font_size == 24
     assert label.rect.w > wide
     assert label.text_image.get_width() > 40

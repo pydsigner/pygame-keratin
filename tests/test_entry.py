@@ -49,7 +49,7 @@ def test_scale_keeps_a_natural_entry_around_its_text():
     manager = StyleManager()
     manager.load_defaults()
     entry = manager.new(Entry)('Ada')
-    entry.set_scale(1.5)
+    entry.scale = 1.5
     assert entry.padding == (12, 9)
     assert entry.min_height == _needed_height(entry)
     assert entry.rect.h == entry.min_height
