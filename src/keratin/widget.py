@@ -5,18 +5,13 @@ import typing
 import pygame
 
 from .background import Background
+from .geometry import DIRTY_CONTENT, DIRTY_LAYOUT, DIRTY_NONE, BoxMixin, DirtyFlag
 from .style import TagSet
 
 if typing.TYPE_CHECKING:
     from .style import StyleManager
 
 _max_widget_size = 2**16 - 1
-
-
-DIRTY_NONE = 0
-DIRTY_CONTENT = 1
-DIRTY_LAYOUT = 2
-DirtyFlag = typing.Literal[0, 1, 2]
 
 ALIGN_TOP = 'TOP'
 ALIGN_CENTER = 'CENTER'
@@ -80,7 +75,7 @@ def _values_equal(left: object, right: object) -> bool:
     return compared is True
 
 
-class Widget:
+class Widget(BoxMixin):
     """Drawable UI element with per-axis layout limits and a cached image.
 
     ``min_width``, ``min_height``, ``max_width``, and ``max_height`` are the
@@ -115,11 +110,19 @@ class Widget:
                  visible: bool = True,
                  focusable: bool = False,
                  padding: float | tuple[float, float] = 0,
+                 padding_x: float | None = None,
+                 padding_y: float | None = None,
                  rect: pygame.FRect | None = None,
-            background: Background | None = None,
-            border_width: int = 0,
-            border_color: pygame.typing.ColorLike = (0, 0, 0),
-            growth_rate: float | tuple[float, float] = 0.0,
+                 pos: tuple[float, float] | None = None,
+                 size: tuple[float, float] | None = None,
+                 x: float | None = None,
+                 y: float | None = None,
+                 width: float | None = None,
+                 height: float | None = None,
+                 background: Background | None = None,
+                 border_width: int = 0,
+                 border_color: pygame.typing.ColorLike = (0, 0, 0),
+                 growth_rate: float | tuple[float, float] = 0.0,
                  shrink_rate: float | tuple[float, float] = 0.0,
                  font_family: str | None = None,
                  font_size: int | None = None,
@@ -141,8 +144,16 @@ class Widget:
                 use this to decide where focus can land and where to send it.
             padding: Inset of the content area on each side. A single number
                 applies to both axes; a pair is ``(x, y)``.
+            padding_x: Horizontal inset. Overrides the x component of ``padding``.
+            padding_y: Vertical inset. Overrides the y component of ``padding``.
             rect: Initial rectangle. Left unset until a parent or subclass
                 assigns one.
+            pos: Initial ``(x, y)``. Overrides ``rect`` position.
+            size: Initial ``(width, height)``. Overrides ``rect`` size.
+            x: Left edge of ``rect``. Overrides ``pos`` and ``rect.x``.
+            y: Top edge of ``rect``. Overrides ``pos`` and ``rect.y``.
+            width: Width of ``rect``. Overrides ``size`` and ``rect.w``.
+            height: Height of ``rect``. Overrides ``size`` and ``rect.h``.
             background: Layers and corner radius painted by ``draw``. The
                 default is an empty stack, which leaves the widget transparent.
             border_width: Stroke width in pixels, drawn inside ``rect`` along
@@ -186,8 +197,17 @@ class Widget:
         self._focusable = bool(focusable)
         self._focused = False
         self.padding = padding
-        if rect:
-            self.rect = rect
+        if padding_x is not None:
+            self.padding_x = padding_x
+        if padding_y is not None:
+            self.padding_y = padding_y
+        if pos is not None:
+            x = pos[0] if x is None else x
+            y = pos[1] if y is None else y
+        if size is not None:
+            width = size[0] if width is None else width
+            height = size[1] if height is None else height
+        self._place_initial(rect, x, y, width, height)
         self.background = background if background is not None else Background()
         self.border_width = border_width
         self.border_color = border_color
@@ -205,157 +225,6 @@ class Widget:
         self.max_height = kw.pop('max_height', max_height)
         self.event_handlers: dict[int, typing.Callable[[pygame.event.Event, bool], bool]] = {}
         self._style.ready = True
-
-    @property
-    def padding(self) -> tuple[float, float]:
-        """Content inset ``(x, y)`` in pixels. A single number sets both axes."""
-        return self._padding
-    @padding.setter
-    def padding(self, value: float | tuple[float, float]):
-        if isinstance(value, (float, int)):
-            self._padding = (value, value)
-        else:
-            self._padding = value
-        self.dirty = max(self.dirty, DIRTY_CONTENT)
-
-    @property
-    def growth_rate(self) -> tuple[float, float]:
-        """How readily a parent may grow this widget, as ``(x, y)``.
-
-        A single number sets both axes. Changing this marks the widget
-        ``DIRTY_LAYOUT``. ``0`` means that axis does not grow.
-        """
-        return self._growth_rate
-    @growth_rate.setter
-    def growth_rate(self, value: float | tuple[float, float]):
-        if isinstance(value, (float, int)):
-            self._growth_rate = (value, value)
-        else:
-            self._growth_rate = value
-        self.dirty = DIRTY_LAYOUT
-
-    @property
-    def shrink_rate(self) -> tuple[float, float]:
-        """How readily a parent may shrink this widget, as ``(x, y)``.
-
-        A single number sets both axes. Changing this marks the widget
-        ``DIRTY_LAYOUT``. ``0`` means that axis does not shrink.
-        """
-        return self._shrink_rate
-    @shrink_rate.setter
-    def shrink_rate(self, value: float | tuple[float, float]):
-        if isinstance(value, (float, int)):
-            self._shrink_rate = (value, value)
-        else:
-            self._shrink_rate = value
-        self.dirty = DIRTY_LAYOUT
-
-    @property
-    def min_width(self) -> float:
-        """Smallest width this widget may be given, in pixels.
-
-        Setting this marks the widget ``DIRTY_LAYOUT``.
-        """
-        return self._min_width
-    @min_width.setter
-    def min_width(self, value: float):
-        self._min_width = value
-        self.dirty = DIRTY_LAYOUT
-
-    @property
-    def min_height(self) -> float:
-        """Smallest height this widget may be given, in pixels.
-
-        Setting this marks the widget ``DIRTY_LAYOUT``.
-        """
-        return self._min_height
-    @min_height.setter
-    def min_height(self, value: float):
-        self._min_height = value
-        self.dirty = DIRTY_LAYOUT
-
-    @property
-    def max_width(self) -> float:
-        """Largest width this widget may be given, in pixels.
-
-        Setting this marks the widget ``DIRTY_LAYOUT``.
-        """
-        return self._max_width
-    @max_width.setter
-    def max_width(self, value: float):
-        self._max_width = value
-        self.dirty = DIRTY_LAYOUT
-
-    @property
-    def max_height(self) -> float:
-        """Largest height this widget may be given, in pixels.
-
-        Setting this marks the widget ``DIRTY_LAYOUT``.
-        """
-        return self._max_height
-    @max_height.setter
-    def max_height(self, value: float):
-        self._max_height = value
-        self.dirty = DIRTY_LAYOUT
-
-    @property
-    def min_size(self) -> tuple[float, float]:
-        """Minimum size as ``(min_width, min_height)``.
-
-        Wrapper around the per-axis minimums. Assigning a pair writes both
-        axes and marks the widget ``DIRTY_LAYOUT``.
-        """
-        return (self.min_width, self.min_height)
-    @min_size.setter
-    def min_size(self, value: tuple[float, float]):
-        self.min_width, self.min_height = value
-
-    @property
-    def max_size(self) -> tuple[float, float]:
-        """Maximum size as ``(max_width, max_height)``.
-
-        Wrapper around the per-axis maximums. Assigning a pair writes both
-        axes and marks the widget ``DIRTY_LAYOUT``.
-        """
-        return (self.max_width, self.max_height)
-    @max_size.setter
-    def max_size(self, value: tuple[float, float]):
-        self.max_width, self.max_height = value
-
-    @property
-    def width(self) -> float:
-        """Width of ``rect`` in pixels.
-
-        Setting it keeps the position and height. A widget with no rect yet
-        is placed at the origin.
-        """
-        rect = getattr(self, '_rect', None)
-        return 0.0 if rect is None else rect.w
-    @width.setter
-    def width(self, value: float):
-        self._resize(width=float(value))
-
-    @property
-    def height(self) -> float:
-        """Height of ``rect`` in pixels.
-
-        Setting it keeps the position and width. A widget with no rect yet
-        is placed at the origin.
-        """
-        rect = getattr(self, '_rect', None)
-        return 0.0 if rect is None else rect.h
-    @height.setter
-    def height(self, value: float):
-        self._resize(height=float(value))
-
-    def _resize(self, width: float | None = None, height: float | None = None) -> None:
-        rect = getattr(self, '_rect', None)
-        rect = pygame.FRect(0, 0, 0, 0) if rect is None else rect.copy()
-        if width is not None:
-            rect.w = width
-        if height is not None:
-            rect.h = height
-        self.rect = rect
 
     @property
     def rect(self) -> pygame.FRect:
@@ -670,7 +539,7 @@ class Widget:
         Does nothing when the widget is hidden or already clean. Subclasses
         that add content should call this first.
         """
-        if not self.visible or self.dirty == DIRTY_NONE:
+        if not self.visible or self.dirty == DIRTY_NONE or getattr(self, '_rect', None) is None:
             return
         self.background.paint(self.image)
         self._paint_border()

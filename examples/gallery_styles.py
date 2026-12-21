@@ -23,7 +23,7 @@ RED = (176, 48, 48)
 INK = (28, 36, 48)
 
 grid = GridContainer(
-    screen.width, screen.height,
+    width=screen.width, height=screen.height,
     spacing=12, padding=20,
     h_align=ALIGN_CENTER, v_align=ALIGN_CENTER,
     background=fill((236, 240, 244)),
@@ -45,7 +45,7 @@ title = Label(
     outline_color=(255, 255, 255),
 )
 note = GridContainer(
-    420, 72,
+    width=420, height=72,
     padding=12,
     background=fill((255, 255, 255), radius=12),
     font_weight=700,

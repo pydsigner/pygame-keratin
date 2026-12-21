@@ -12,7 +12,7 @@ screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
 # Banner covers the whole top row. Tall covers two rows. Wide covers the
 # two cells under North and East. Resize the window to see the spans grow.
 grid = GridContainer(
-    screen.width, screen.height,
+    width=screen.width, height=screen.height,
     spacing=10, padding=10,
     background=fill('white'),
     font_family='dejavusans', font_size=24,

@@ -21,7 +21,7 @@ screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
 pygame.display.set_caption('keratin pack')
 
 pack = PackContainer(
-    screen.width, screen.height,
+    width=screen.width, height=screen.height,
     spacing=12, padding=16,
     background=Background(GradientLayer((248, 250, 252), (220, 228, 240))),
     font_family='dejavusans', font_size=24,

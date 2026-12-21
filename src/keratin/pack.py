@@ -135,8 +135,8 @@ class PackContainer(Container[PackLocation]):
     and is placed on the edges named by ``x`` and ``y``.
     """
 
-    def __init__(self, w: float, h: float, spacing: float = 0, **kw):
-        super().__init__(w, h, **kw)
+    def __init__(self, *, spacing: float = 0, **kw):
+        super().__init__(**kw)
         self.spacing = spacing
 
     def add(self, child: Widget, **location: typing.Unpack[PackLocation]):
@@ -156,12 +156,19 @@ class PackContainer(Container[PackLocation]):
         self.layout()
 
     def _place_children(self) -> None:
+        if getattr(self, '_rect', None) is None:
+            return
         entries = [
-            (child, *_pack_spec(location), child.rect.w, child.rect.h)
+            (child, *_pack_spec(location), *self._child_size(child))
             for child, location in self.children.items()
         ]
         share_x, share_y = _pack_shares(entries, self._cavity(), self.spacing)
         self._place_packed(entries, share_x, share_y)
+
+    def _child_size(self, child: Widget) -> tuple[float, float]:
+        if getattr(child, '_rect', None) is None:
+            return child.min_width, child.min_height
+        return child.rect.w, child.rect.h
 
     def _cavity(self) -> tuple[float, float, float, float]:
         return (

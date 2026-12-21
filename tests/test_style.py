@@ -35,7 +35,7 @@ def test_cascade_matches_the_sketch():
     manager = StyleManager()
     manager.add('.main-menu button', font_size=22, padding=10)
     manager.add('.negative', color='red')
-    container = manager.new(GridContainer, '.main-menu')(800, 600)
+    container = manager.new(GridContainer, '.main-menu')(width=800, height=600)
     button = manager.new(TextButton, '.negative', container, column=0, row=0)('Cancel', _noop)
     assert button.color == 'red'
     assert _label(button).color == 'red'
@@ -51,7 +51,7 @@ def test_specificity_source_order_and_caller_kwargs():
     manager.add('button', padding=2, color='white')
     manager.add('.negative', padding=4)
     manager.add('.main-menu button', padding=10, font_size=22)
-    container = manager.new(GridContainer, '.main-menu')(200, 100)
+    container = manager.new(GridContainer, '.main-menu')(width=200, height=100)
     styled = manager.new(TextButton, '.negative', container, column=0, row=0)('No', _noop)
     # (0, 1, 1) from ".main-menu button" beats (0, 1, 0) from ".negative".
     assert styled.padding == (10, 10)
@@ -69,8 +69,8 @@ def test_parent_and_tag_changes_reapply_rules():
     manager.add('.main-menu button', padding=10, font_size=22)
     manager.add('.negative', color='red')
     manager.add('.positive', color='blue')
-    menu = manager.new(GridContainer, '.main-menu')(200, 100)
-    other = manager.new(GridContainer, '.other')(200, 100)
+    menu = manager.new(GridContainer, '.main-menu')(width=200, height=100)
+    other = manager.new(GridContainer, '.other')(width=200, height=100)
     button = manager.new(TextButton, '.negative', menu, column=0, row=0)('No', _noop)
     assert button.padding == (10, 10)
     menu.remove(button)
@@ -96,10 +96,10 @@ def test_child_descendant_and_sibling_combinators():
     manager.add('.menu > button', padding=7, font_size=22)
     manager.add('.menu label', color='purple')
     manager.add('.first + button', background=fill('green'))
-    menu = manager.new(Container, '.menu')(300, 200)
+    menu = manager.new(Container, '.menu')(width=300, height=200)
     direct = manager.new(TextButton, '.first', menu)('Top', _noop)
     second = manager.new(TextButton, '', menu)('Next', _noop)
-    nested = manager.new(Container, '')(100, 80)
+    nested = manager.new(Container, '')(width=100, height=80)
     menu.add(nested)
     buried = manager.new(TextButton, '', nested)('Deep', _noop)
     assert direct.padding == (7, 7)
@@ -115,7 +115,7 @@ def test_type_names_ids_and_not():
     manager.add('grid-container', padding=6)
     manager.add('button:not(.negative)', color='black', font_size=18)
     manager.add('#save', padding=5, font_size=22)
-    grid = manager.new(GridContainer, '')(120, 80)
+    grid = manager.new(GridContainer, '')(width=120, height=80)
     assert grid.padding == (6, 6)
     group = RadioGroup()
     radio = manager.new(RadioButton, '.negative')('A', group)
@@ -140,12 +140,12 @@ def test_rejected_selectors_and_properties():
     else:
         raise AssertionError('expected :focus to be rejected')
     try:
-        manager.new(GridContainer, '.menu button')(10, 10)
+        manager.new(GridContainer, '.menu button')(width=10, height=10)
     except ValueError:
         pass
     else:
         raise AssertionError('expected a combinator subject to be rejected')
-    menu = manager.new(GridContainer, '.menu')(40, 40)
+    menu = manager.new(GridContainer, '.menu')(width=40, height=40)
     made = manager.new(TextButton, '.negative', menu, column=0, row=0)('X', _noop)
     assert made.text == 'X'
     try:
@@ -179,7 +179,7 @@ def test_hover_and_pressed_rules_replace_the_state_dict():
 
 
 def test_root_font_family_reaches_a_button_label():
-    root = Container(200, 80, font_family='freesans', font_size=19)
+    root = Container(width=200, height=80, font_family='freesans', font_size=19)
     button = TextButton('OK', _noop)
     root.add(button)
     assert button.font_family == 'freesans'

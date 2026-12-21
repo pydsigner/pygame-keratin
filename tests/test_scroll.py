@@ -68,7 +68,7 @@ def test_slider_drag_maps_the_pointer():
 
 
 def test_scroll_stacks_and_clips_hits():
-    scroller = ScrollContainer(100, 80, spacing=0, padding=0, bar_size=10)
+    scroller = ScrollContainer(width=100, height=80, spacing=0, padding=0, bar_size=10)
     boxes = [_box(80, 40, focusable=True) for _ in range(5)]
     for box in boxes:
         scroller.add(box)
@@ -96,7 +96,7 @@ def test_scroll_stacks_and_clips_hits():
 
 
 def test_scroll_wheel_and_horizontal_bar():
-    scroller = ScrollContainer(100, 80, spacing=0, padding=0, bar_size=10, wheel_step=20)
+    scroller = ScrollContainer(width=100, height=80, spacing=0, padding=0, bar_size=10, wheel_step=20)
     scroller.add(_box(300, 40))
     scroller.update(0)
     assert scroller._hbar.visible
@@ -113,7 +113,7 @@ def test_scroll_wheel_and_horizontal_bar():
 
 
 def test_scroll_horizontal_row():
-    scroller = ScrollContainer(80, 100, spacing=0, padding=0, bar_size=10, horizontal=True)
+    scroller = ScrollContainer(width=80, height=100, spacing=0, padding=0, bar_size=10, horizontal=True)
     boxes = [_box(40, 80, focusable=True) for _ in range(5)]
     for box in boxes:
         scroller.add(box)
@@ -135,7 +135,7 @@ def test_scroll_horizontal_row():
 
 
 def test_scroll_horizontal_wheel_follows_the_row():
-    scroller = ScrollContainer(80, 100, spacing=0, padding=0, bar_size=10, wheel_step=20, horizontal=True)
+    scroller = ScrollContainer(width=80, height=100, spacing=0, padding=0, bar_size=10, wheel_step=20, horizontal=True)
     scroller.add(_box(300, 40))
     scroller.update(0)
     assert scroller.max_scroll_x == 220
@@ -151,14 +151,14 @@ def test_scroll_horizontal_wheel_follows_the_row():
 
 
 def test_scroll_click_outside_is_not_handled():
-    scroller = ScrollContainer(100, 80, spacing=0, padding=0)
+    scroller = ScrollContainer(width=100, height=80, spacing=0, padding=0)
     scroller.add(_box(80, 40, focusable=True))
     scroller.update(0)
     assert not scroller.handle_event(_click((140, 20)), False)
 
 
 def test_scroll_horizontal_stretches_height_and_can_switch():
-    scroller = ScrollContainer(120, 50, spacing=0, padding=0, bar_size=10, horizontal=True)
+    scroller = ScrollContainer(width=120, height=50, spacing=0, padding=0, bar_size=10, horizontal=True)
     box = Widget(
         rect=pygame.FRect(0, 0, 30, 10),
         min_size=(30, 10),
@@ -169,7 +169,7 @@ def test_scroll_horizontal_stretches_height_and_can_switch():
     scroller.update(0)
     assert (box.rect.x, box.rect.y, box.rect.w, box.rect.h) == (0, 0, 30, 50)
 
-    column = ScrollContainer(200, 200, spacing=0, padding=0, bar_size=10)
+    column = ScrollContainer(width=200, height=200, spacing=0, padding=0, bar_size=10)
     first, second = _box(40, 30), _box(40, 30)
     column.add(first)
     column.add(second)
@@ -181,8 +181,8 @@ def test_scroll_horizontal_stretches_height_and_can_switch():
 
 
 def test_nested_scroll_stretches_children_to_the_parent_assigned_viewport():
-    root = GridContainer(800, 600, spacing=0, padding=10, min_size=(800, 600))
-    scroller = ScrollContainer(100, 40, spacing=0, padding=0, growth_rate=(1, 1), shrink_rate=(1, 1))
+    root = GridContainer(width=800, height=600, spacing=0, padding=10, min_size=(800, 600))
+    scroller = ScrollContainer(width=100, height=40, spacing=0, padding=0, growth_rate=(1, 1), shrink_rate=(1, 1))
     box = Widget(
         rect=pygame.FRect(0, 0, 40, 20),
         min_size=(40, 20),

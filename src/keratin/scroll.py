@@ -24,20 +24,21 @@ class ScrollContainer(Container):
         so a parent can still offer it to siblings.
     """
 
-    def __init__(self, w: float, h: float, *, spacing: float = 0, bar_size: float = 14,
+    def __init__(self, *, spacing: float = 0, bar_size: float = 14,
                  wheel_step: float = 48, horizontal: bool = False, **kw):
         """Create a scrolling viewport.
 
+        Position and size are ``Widget`` arguments: ``rect``, or ``x``, ``y``,
+        ``width``, and ``height``.
+
         Args:
-            w: Width in pixels.
-            h: Height in pixels.
             spacing: Gap between stacked children.
             bar_size: Thickness of a scroll bar, in pixels.
             wheel_step: Pixels moved per wheel tick.
             horizontal: Place children in a row instead of a column.
             **kw: ``Widget`` arguments for the viewport.
         """
-        super().__init__(w, h, **kw)
+        super().__init__(**kw)
         self.spacing = spacing
         self.wheel_step = wheel_step
         self._horizontal = horizontal
@@ -45,7 +46,10 @@ class ScrollContainer(Container):
         self._scroll_x = 0.0
         self._scroll_y = 0.0
         self._content_size = (0.0, 0.0)
-        self._view_size = (float(w), float(h))
+        if getattr(self, '_rect', None) is None:
+            self._view_size = (0.0, 0.0)
+        else:
+            self._view_size = (float(self.rect.w), float(self.rect.h))
         self._laid_out = False
         self._vbar = Slider(vertical=True, on_change=self._on_vertical_bar, focusable=True)
         self._hbar = Slider(on_change=self._on_horizontal_bar, focusable=True)
@@ -123,7 +127,7 @@ class ScrollContainer(Container):
 
     def focusable_at(self, pos: tuple[float, float]) -> Widget | None:
         """Hit-test content inside the viewport, then the scroll bars."""
-        if not self.visible or not self.abs_rect.collidepoint(pos):
+        if not self.visible or getattr(self, '_rect', None) is None or not self.abs_rect.collidepoint(pos):
             return None
         if self._viewport_abs().collidepoint(pos):
             for child in self.children:
@@ -173,7 +177,7 @@ class ScrollContainer(Container):
 
     def draw(self):
         """Draw content clipped to the viewport, then the scroll bars."""
-        if not self.visible or self.dirty == DIRTY_NONE:
+        if not self.visible or self.dirty == DIRTY_NONE or getattr(self, '_rect', None) is None:
             return
         Widget.draw(self)
         previous = self.image.get_clip()
@@ -193,7 +197,7 @@ class ScrollContainer(Container):
 
     def handle_event(self, event: pygame.event.Event, received: bool) -> bool:
         """Scroll with the wheel, let the bars drag, and clip clicks to the viewport."""
-        if not self.visible:
+        if not self.visible or getattr(self, '_rect', None) is None:
             return False
         for bar in (self._vbar, self._hbar):
             if bar.handle_event(event, received):
@@ -241,6 +245,8 @@ class ScrollContainer(Container):
         self.scroll_y -= dy * self.wheel_step
 
     def _layout(self) -> None:
+        if getattr(self, '_rect', None) is None:
+            return
         items, content_main = self._measure_stack()
         cross_limit = self.rect.h if self._horizontal else self.rect.w
         main_limit = self.rect.w if self._horizontal else self.rect.h

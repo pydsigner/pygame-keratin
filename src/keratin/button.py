@@ -93,7 +93,7 @@ class Button(RoundedHitMixin, Container):
                  backgrounds: typing.Mapping[ButtonState, Background] | None = None,
                  **kw):
         given_rect = kw.pop('rect', None)
-        super().__init__(0, 0, **kw)
+        super().__init__(**kw)
         self.add(content)
         self.command = command
         self.event_handlers[pygame.MOUSEBUTTONDOWN] = self.on_click

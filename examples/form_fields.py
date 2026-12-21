@@ -19,7 +19,7 @@ screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
 pygame.display.set_caption('keratin form')
 
 grid = GridContainer(
-    screen.width, screen.height,
+    width=screen.width, height=screen.height,
     spacing=12, padding=16,
     background=fill('white'),
     font_family='dejavusans', font_size=24,

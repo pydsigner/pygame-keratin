@@ -133,7 +133,7 @@ def test_outline_grows_the_text_and_weight_selects_bold():
 
 
 def test_label_inherits_outline_and_button_container_holds_a_widget():
-    root = Container(120, 60, outline_width=2, outline_color=(0, 0, 0), font_size=18)
+    root = Container(width=120, height=60, outline_width=2, outline_color=(0, 0, 0), font_size=18)
     label = Label('Hi', (255, 255, 255))
     plain_width = label.text_image.get_width()
     root.add(label)

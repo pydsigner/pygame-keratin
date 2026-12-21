@@ -52,15 +52,15 @@ sm.add('#save label', color=(20, 72, 160))
 sm.add('entry', color=(24, 28, 36), padding=(8, 6), background=fill((255, 255, 255), radius=8))
 
 root = sm.new(GridContainer)(
-    screen.width, screen.height,
+    width=screen.width, height=screen.height,
     spacing=12, padding=16, background=fill('white'),
     font_family='dejavusans', font_size=22,
     h_align=ALIGN_LEFT, v_align=ALIGN_TOP,
     min_size=(screen.width, screen.height),
 )
 panel_kw = {'spacing': 8, 'h_align': ALIGN_LEFT, 'v_align': ALIGN_TOP, 'growth_rate': 1, 'shrink_rate': 1, 'min_size': (240, 220)}
-menu = sm.new(GridContainer, '.panel.main-menu', root, column=0, row=1)(360, 360, **panel_kw)
-tray = sm.new(GridContainer, '.panel.tray', root, column=1, row=1)(360, 360, **panel_kw)
+menu = sm.new(GridContainer, '.panel.main-menu', root, column=0, row=1)(width=360, height=360, **panel_kw)
+tray = sm.new(GridContainer, '.panel.tray', root, column=1, row=1)(width=360, height=360, **panel_kw)
 
 sm.new(Label, '.title', parent=root, column=0, row=0)('StyleManager')
 sm.new(Label, parent=root, column=1, row=0)('Tags follow the widget. Parent rules do not.')

@@ -80,13 +80,12 @@ class GridContainer(Container[GridLocation]):
     """
 
     def __init__(self,
-                 w: float,
-                 h: float,
+                 *,
                  spacing: float = 0,
                  h_align: AlignHorizontal = ALIGN_CENTER,
                  v_align: AlignVertical = ALIGN_CENTER,
                  **kw):
-        super().__init__(w, h, **kw)
+        super().__init__(**kw)
         self.spacing = spacing
         self.h_align: AlignHorizontal = h_align
         self.v_align: AlignVertical = v_align
@@ -115,7 +114,10 @@ class GridContainer(Container[GridLocation]):
 
     def _requested(self, child: Widget) -> tuple[float, float]:
         """Size to measure, ignoring space this grid assigned on an earlier pass."""
-        size = (child.rect.w, child.rect.h)
+        if getattr(child, '_rect', None) is None:
+            size = (child.min_width, child.min_height)
+        else:
+            size = (child.rect.w, child.rect.h)
         if self._placed.get(child) != size:
             self._requested_size[child] = size
         return self._requested_size[child]
@@ -139,6 +141,8 @@ class GridContainer(Container[GridLocation]):
             self._placing = False
 
     def _layout_grid(self) -> None:
+        if getattr(self, '_rect', None) is None:
+            self.rect = pygame.FRect(0, 0, self.min_width, self.min_height)
         for gone in [child for child in self._requested_size if child not in self.children]:
             del self._requested_size[gone]
             self._placed.pop(gone, None)

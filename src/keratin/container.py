@@ -35,10 +35,15 @@ class Container[T = _ChildLocation](Widget):
     no options.
     """
 
-    def __init__(self, w: float, h: float, **kw):
+    def __init__(self, **kw):
+        """Create a container.
+
+        Position and size come from ``Widget``: ``rect``, or ``x``, ``y``,
+        ``width``, and ``height``. Left unset, the container stays without a
+        rectangle until a parent or the caller assigns one.
+        """
         super().__init__(**kw)
         self.children: dict[Widget, T] = {}
-        self.rect = pygame.FRect(0, 0, w, h)
 
     def add(self, child: Widget, **location: typing.Unpack[T]):  # pyright: ignore[reportGeneralTypeIssues]
         """Add ``child`` to the Container at the specified location.
@@ -118,7 +123,7 @@ class Container[T = _ChildLocation](Widget):
         return self if self._focused else None
 
     def draw(self):
-        if not self.visible or self.dirty == DIRTY_NONE:
+        if not self.visible or self.dirty == DIRTY_NONE or getattr(self, '_rect', None) is None:
             return
         super().draw()
         for child in self.children:
@@ -191,7 +196,7 @@ class Container[T = _ChildLocation](Widget):
                 target = self.focusable_at(event.pos)
                 if target is not None:
                     target.focused = True
-                elif self.abs_rect.collidepoint(event.pos):
+                elif getattr(self, '_rect', None) is not None and self.abs_rect.collidepoint(event.pos):
                     self.defocus()
         for child in self.children:
             if child.handle_event(event, received):

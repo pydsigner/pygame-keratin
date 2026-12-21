@@ -29,7 +29,7 @@ tone = Slider(0.25, 0, 1, vertical=True)
 tone.rect = pygame.FRect(24, 110, 28, 220)
 
 scroller = ScrollContainer(
-    500, 520, spacing=8, padding=10, background=fill((255, 255, 255)), bar_size=14,
+    width=500, height=520, spacing=8, padding=10, background=fill((255, 255, 255)), bar_size=14,
     font_family='dejavusans', font_size=22,
 )
 scroller.rect = pygame.FRect(276, 40, 500, 520)

@@ -23,7 +23,7 @@ def _box(w: float, h: float, *, max_size: tuple[float, float] | None = None) -> 
 
 
 def test_pack_edges_place_children_without_resizing_them():
-    pack = PackContainer(100, 100, spacing=0, padding=0)
+    pack = PackContainer(width=100, height=100, spacing=0, padding=0)
     first = _box(10, 10)
     second = _box(20, 20)
     pack.add(first, x=ALIGN_LEFT, y=ALIGN_TOP)
@@ -34,7 +34,7 @@ def test_pack_edges_place_children_without_resizing_them():
 
 
 def test_pack_expand_and_fill_share_leftover_width():
-    pack = PackContainer(100, 40, spacing=0, padding=0)
+    pack = PackContainer(width=100, height=40, spacing=0, padding=0)
     first = _box(10, 10, max_size=(100, 10))
     second = _box(10, 10, max_size=(100, 10))
     pack.add(first, x=ALIGN_LEFT, y=ALIGN_CENTER, fill=FILL_X, expand=True)
@@ -47,7 +47,7 @@ def test_pack_expand_and_fill_share_leftover_width():
 
 
 def test_pack_fill_on_a_centered_axis_uses_the_open_space():
-    pack = PackContainer(100, 40, spacing=0, padding=0)
+    pack = PackContainer(width=100, height=40, spacing=0, padding=0)
     box = _box(10, 10, max_size=(10, 100))
     pack.add(box, x=ALIGN_LEFT, y=ALIGN_CENTER, fill=FILL_Y)
     pack.update(0)
@@ -55,7 +55,7 @@ def test_pack_fill_on_a_centered_axis_uses_the_open_space():
 
 
 def test_pack_fill_shrinks_when_the_container_shrinks():
-    pack = PackContainer(100, 40, spacing=0, padding=0)
+    pack = PackContainer(width=100, height=40, spacing=0, padding=0)
     box = _box(10, 10, max_size=(100, 10))
     pack.add(box, x=ALIGN_LEFT, y=ALIGN_CENTER, fill=FILL_X, expand=True)
     pack.update(0)

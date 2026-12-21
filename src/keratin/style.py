@@ -351,7 +351,7 @@ class StyleManager:
         sm = StyleManager()
         sm.add('.main-menu button', font_size=22, padding=10)
         sm.add('.negative', color='red')
-        menu = sm.new(GridContainer, '.main-menu')(800, 600)
+        menu = sm.new(GridContainer, '.main-menu')(width=800, height=600)
         button = sm.new(Button, '.negative', menu, column=0, row=0)('Cancel', command)
         button.color, button.padding  # 'red', (10, 10)
     """
