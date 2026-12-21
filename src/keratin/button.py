@@ -1,12 +1,12 @@
 """Clickable widgets.
 
-:class:`ButtonContainer` holds one child and paints a background for the
-normal, hover, and pressed states. It does not pack or grid that child: the
-child sits in the padded area, and the button sizes itself around the child
-until a parent assigns a rectangle.
+:class:`Button` holds one child and paints a background for the normal, hover,
+and pressed states. It does not pack or grid that child: the child sits in the
+padded area, and the button sizes itself around the child until a parent
+assigns a rectangle.
 
-:class:`Button` is that container with a single :class:`~keratin.label.Label`,
-for the common case of a text label.
+:class:`TextButton` is that container with a single
+:class:`~keratin.label.Label`, for the common case of a text label.
 """
 
 import typing

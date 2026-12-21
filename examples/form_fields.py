@@ -3,16 +3,17 @@ import sys
 import pygame
 
 from keratin.background import Background, ColorLayer, ImageLayer, fill
-from keratin.button import BUTTON_HOVER, BUTTON_NORMAL, BUTTON_PRESSED, Button, ButtonContainer
+from keratin.button import (
+    BUTTON_HOVER,
+    BUTTON_NORMAL,
+    BUTTON_PRESSED,
+    Button,
+    TextButton,
+)
 from keratin.entry import Entry
 from keratin.grid import GridContainer
 from keratin.label import Label
 from keratin.widget import ALIGN_CENTER, ALIGN_LEFT, Widget
-
-# Click a field or press Tab to move focus. Type, then Enter to submit.
-# Submit is a text button. Widget is a ButtonContainer around another widget.
-# The circle keeps its color only where the image layer is opaque.
-# Font family and size are set on the grid and inherited by the fields.
 
 pygame.init()
 screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
@@ -38,7 +39,7 @@ def caption(text: str) -> Label:
 name = Entry('Ada', on_submit=lambda text: print(f'Name submitted: {text}'), **field)
 note = Entry('hello', on_submit=lambda text: print(f'Note submitted: {text}'), **field)
 
-submit = Button(
+submit = TextButton(
     'Submit',
     lambda event: print(f'Submit clicked: {name.text!r} / {note.text!r}'),
     color='white',
@@ -52,7 +53,7 @@ submit = Button(
 )
 
 mark = Label('Widget', (24, 24, 24), text_align=(ALIGN_CENTER, ALIGN_CENTER))
-widget_button = ButtonContainer(
+widget_button = Button(
     mark,
     lambda event: print('Widget button clicked'),
     padding=8,
