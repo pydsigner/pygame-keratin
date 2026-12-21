@@ -92,6 +92,64 @@ def test_grid_gives_grown_space_back_when_the_window_shrinks():
     assert flex.rect.w == 90
 
 
+def test_nested_grid_lays_out_at_the_size_the_parent_assigns():
+    root = GridContainer(800, 600, spacing=0, padding=10, min_size=(800, 600))
+    child = GridContainer(
+        1, 1, spacing=0, padding=8,
+        growth_rate=(1, 1), shrink_rate=(1, 1),
+    )
+    inner = Widget(
+        rect=pygame.FRect(0, 0, 20, 20),
+        min_size=(20, 20),
+        growth_rate=(1, 1),
+        shrink_rate=(1, 1),
+        background=fill((20, 20, 20)),
+    )
+    child.add(inner, column=0, row=0)
+    root.add(child, column=0, row=0)
+    root.update(0)
+    assert (child.rect.w, child.rect.h) == (780, 580)
+    assert (inner.rect.w, inner.rect.h) == (764, 564)
+    root.draw()
+    root.update(0)
+    assert (child.rect.w, child.rect.h) == (780, 580)
+    assert (inner.rect.w, inner.rect.h) == (764, 564)
+
+
+def test_three_level_grid_settles_in_one_update():
+    root = GridContainer(800, 600, spacing=0, padding=10, min_size=(800, 600))
+    mid = GridContainer(1, 1, spacing=0, padding=8, growth_rate=(1, 1), shrink_rate=(1, 1))
+    leaf = GridContainer(1, 1, spacing=0, padding=4, growth_rate=(1, 1), shrink_rate=(1, 1))
+    inner = Widget(
+        rect=pygame.FRect(0, 0, 20, 20),
+        min_size=(20, 20),
+        growth_rate=(1, 1),
+        shrink_rate=(1, 1),
+        background=fill((20, 20, 20)),
+    )
+    leaf.add(inner, column=0, row=0)
+    mid.add(leaf, column=0, row=0)
+    root.add(mid, column=0, row=0)
+    root.update(0)
+    assert (mid.rect.w, mid.rect.h) == (780, 580)
+    assert (leaf.rect.w, leaf.rect.h) == (764, 564)
+    assert (inner.rect.w, inner.rect.h) == (756, 556)
+
+
+def test_nested_grid_keeps_the_parent_assigned_size():
+    root = GridContainer(400, 200, spacing=0, padding=0, min_size=(400, 200))
+    child = GridContainer(40, 20, spacing=0, padding=0, growth_rate=(1, 1), shrink_rate=(1, 1))
+    inner = _box(40, 20)
+    child.add(inner, column=0, row=0)
+    root.add(child, column=0, row=0)
+    root.update(0)
+    assert (child.rect.w, child.rect.h) == (400, 200)
+    assert (inner.rect.w, inner.rect.h) == (40, 20)
+    root.draw()
+    root.update(0)
+    assert (child.rect.w, child.rect.h) == (400, 200)
+
+
 def test_grid_rejects_a_missing_or_empty_span():
     grid = GridContainer(40, 40)
     box = _box(10, 10)

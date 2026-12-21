@@ -153,6 +153,9 @@ class PackContainer(Container[PackLocation]):
         super().update(dt)
         if self.dirty != DIRTY_LAYOUT:
             return
+        self.layout()
+
+    def _place_children(self) -> None:
         entries = [
             (child, *_pack_spec(location), child.rect.w, child.rect.h)
             for child, location in self.children.items()

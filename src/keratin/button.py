@@ -52,8 +52,8 @@ class RoundedHitMixin:
             return True
         x = pos[0] - rect.x
         y = pos[1] - rect.y
-        cx = radius if x < radius else rect.w - radius if x > rect.w - radius else x
-        cy = radius if y < radius else rect.h - radius if y > rect.h - radius else y
+        cx = radius if x < radius else min(x, rect.w - radius)
+        cy = radius if y < radius else min(y, rect.h - radius)
         dx = x - cx
         dy = y - cy
         return dx * dx + dy * dy <= radius * radius
@@ -203,7 +203,13 @@ class Button(RoundedHitMixin, Container):
             return
         if self.dirty == DIRTY_LAYOUT:
             self._fit_to_content()
+            self.layout()
         elif self.dirty == DIRTY_CONTENT:
+            self._place_content()
+
+    def _place_children(self) -> None:
+        """Keep the child in the padded area after a parent assigns a size."""
+        if self.children:
             self._place_content()
 
     def handle_event(self, event: pygame.event.Event, received: bool) -> bool:

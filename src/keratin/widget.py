@@ -774,6 +774,13 @@ class Widget:
         Advance the widget by ``dt`` seconds. The base implementation does nothing.
         """
 
+    def layout(self) -> None:
+        """Arrange this widget's contents for the current ``rect``.
+
+        The base widget has nothing to place. Containers override this to
+        place children, then settle any descendant whose size just changed.
+        """
+
     def on_resize(self, old_rect: pygame.FRect | None, new_rect: pygame.FRect):
         """Allocate a new ``image`` after ``rect`` changes size.
 

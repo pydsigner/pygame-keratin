@@ -19,8 +19,9 @@ class ScrollContainer(Container):
     are not content children, so they stay on the edge instead of scrolling
     away.
 
-    Mouse clicks outside the viewport, including on a bar, are not delivered to
-    the scrolled children.
+        Mouse clicks outside the viewport, including on a bar, are not delivered to
+        the scrolled children. A click outside this container is left unhandled
+        so a parent can still offer it to siblings.
     """
 
     def __init__(self, w: float, h: float, *, spacing: float = 0, bar_size: float = 14,
@@ -165,6 +166,9 @@ class ScrollContainer(Container):
         self._hbar.update(dt)
         if self.dirty != DIRTY_LAYOUT:
             return
+        self.layout()
+
+    def _place_children(self) -> None:
         self._layout()
 
     def draw(self):
@@ -198,6 +202,8 @@ class ScrollContainer(Container):
             self._apply_wheel(event)
             return True
         if event.type == pygame.MOUSEBUTTONDOWN and not self._viewport_abs().collidepoint(event.pos):
+            if not self.abs_rect.collidepoint(event.pos):
+                return super().handle_event(event, received)
             received = True
         return super().handle_event(event, received)
 

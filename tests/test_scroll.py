@@ -6,6 +6,7 @@ os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
 import pygame
 
 from keratin.background import fill
+from keratin.grid import GridContainer
 from keratin.scroll import ScrollContainer
 from keratin.slider import Slider
 from keratin.widget import Widget
@@ -149,6 +150,13 @@ def test_scroll_horizontal_wheel_follows_the_row():
     assert next(iter(scroller.children)).rect.x == -20
 
 
+def test_scroll_click_outside_is_not_handled():
+    scroller = ScrollContainer(100, 80, spacing=0, padding=0)
+    scroller.add(_box(80, 40, focusable=True))
+    scroller.update(0)
+    assert not scroller.handle_event(_click((140, 20)), False)
+
+
 def test_scroll_horizontal_stretches_height_and_can_switch():
     scroller = ScrollContainer(120, 50, spacing=0, padding=0, bar_size=10, horizontal=True)
     box = Widget(
@@ -170,3 +178,23 @@ def test_scroll_horizontal_stretches_height_and_can_switch():
     column.horizontal = True
     column.update(0)
     assert (second.rect.x, second.rect.y) == (40, 0)
+
+
+def test_nested_scroll_stretches_children_to_the_parent_assigned_viewport():
+    root = GridContainer(800, 600, spacing=0, padding=10, min_size=(800, 600))
+    scroller = ScrollContainer(100, 40, spacing=0, padding=0, growth_rate=(1, 1), shrink_rate=(1, 1))
+    box = Widget(
+        rect=pygame.FRect(0, 0, 40, 20),
+        min_size=(40, 20),
+        growth_rate=(1, 0),
+        shrink_rate=(1, 0),
+        background=fill((20, 20, 20)),
+    )
+    scroller.add(box)
+    root.add(scroller, column=0, row=0)
+    root.update(0)
+    assert (scroller.rect.w, scroller.rect.h) == (780, 580)
+    assert box.rect.w == 780
+    root.draw()
+    root.update(0)
+    assert box.rect.w == 780

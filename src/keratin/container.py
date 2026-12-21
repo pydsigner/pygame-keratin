@@ -6,7 +6,9 @@ import typing
 
 import pygame
 
-from .widget import DIRTY_NONE, Widget
+from .widget import DIRTY_LAYOUT, DIRTY_NONE, Widget
+
+_LAYOUT_PASSES = 8
 
 
 class _ChildLocation(typing.TypedDict):
@@ -127,6 +129,49 @@ class Container[T = _ChildLocation](Widget):
     def update(self, dt: float):
         for child in self.children:
             child.update(dt)
+
+    def layout(self) -> None:
+        """Place children, then settle descendants whose size just changed.
+
+        A parent assigns child sizes after those children have already
+        updated, so a nested container lays out again at the size it was
+        just given. Passes repeat until a placement changes no rectangles,
+        or ``_LAYOUT_PASSES`` is reached.
+        """
+        before = self._layout_rects()
+        for _ in range(_LAYOUT_PASSES):
+            self._place_children()
+            self._settle_children()
+            if (new_before := self._layout_rects()) == before:
+                return
+            before = new_before
+
+    def _place_children(self) -> None:
+        """Assign child rectangles. A plain container leaves children where they are."""
+
+    def _layout_children(self) -> typing.Iterable[Widget]:
+        """Children that layout places and then settles."""
+        return self.children
+
+    def _settle_children(self) -> None:
+        """Lay out children that a parent resize marked ``DIRTY_LAYOUT``."""
+        for child in self._layout_children():
+            if getattr(child, '_rect', None) is None:
+                continue
+            if child.dirty == DIRTY_LAYOUT:
+                child.layout()
+
+    def _layout_rects(self) -> tuple[tuple[float, float] | None, list[pygame.FRect | None]]:
+        """Return this container's size and each laid-out child's rectangle."""
+        own = None if getattr(self, '_rect', None) is None else self.rect.size
+        children: list[pygame.FRect | None] = []
+        for child in self._layout_children():
+            if getattr(child, '_rect', None) is None:
+                children.append(None)
+            else:
+                # Significantly faster than creating a tuple from the rect.
+                children.append(child.rect.copy())
+        return own, children
 
     def handle_event(self, event: pygame.event.Event, received: bool) -> bool:
         """Dispatch ``event`` to children and move focus for the root container.

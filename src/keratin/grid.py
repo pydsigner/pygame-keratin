@@ -75,7 +75,8 @@ class GridContainer(Container[GridLocation]):
     otherwise. ``h_align`` and ``v_align`` place a child within its span when
     the span is larger than the child's maximum size. Track sizes start from
     the size each child had before this grid stretched it, so a smaller grid
-    on a later pass gives that extra space back.
+    on a later pass gives that extra space back. A nested grid keeps the
+    size its parent assigned, then lays out its own children at that size.
     """
 
     def __init__(self,
@@ -95,6 +96,10 @@ class GridContainer(Container[GridLocation]):
         # space back.
         self._requested_size: dict[Widget, tuple[float, float]] = {}
         self._placed: dict[Widget, tuple[float, float]] = {}
+        # Size a parent last assigned. Nested grids keep that size so a
+        # settle pass does not shrink them back to their content.
+        self._fill_size: tuple[float, float] | None = None
+        self._placing = False
 
     def add(self, child: Widget, **location: typing.Unpack[GridLocation]):
         """Add ``child`` at ``column`` and ``row``.
@@ -115,11 +120,25 @@ class GridContainer(Container[GridLocation]):
             self._requested_size[child] = size
         return self._requested_size[child]
 
+    def on_resize(self, old_rect: pygame.FRect | None, new_rect: pygame.FRect):
+        super().on_resize(old_rect, new_rect)
+        if self.parent is not None and not self._placing:
+            self._fill_size = (float(new_rect.w), float(new_rect.h))
+
     def update(self, dt: float):
         super().update(dt)
         if self.dirty != DIRTY_LAYOUT:
             return
+        self.layout()
 
+    def _place_children(self) -> None:
+        self._placing = True
+        try:
+            self._layout_grid()
+        finally:
+            self._placing = False
+
+    def _layout_grid(self) -> None:
         for gone in [child for child in self._requested_size if child not in self.children]:
             del self._requested_size[gone]
             self._placed.pop(gone, None)
@@ -247,17 +266,24 @@ class GridContainer(Container[GridLocation]):
         content_height = row_sizes.sum() + self.spacing * ((n_rows or 1) - 1)
 
         # Resize the container to fit the content, if possible.
+        # A parent-assigned size is a floor, so a nested grid keeps the cell
+        # it was given instead of shrinking back to its content.
         new_rect = self.rect.copy()
+        floor_w = self.min_width
+        floor_h = self.min_height
+        if self._fill_size is not None:
+            floor_w = max(floor_w, self._fill_size[0])
+            floor_h = max(floor_h, self._fill_size[1])
 
         if content_width > self.inner_rect.w and self.max_width > self.rect.w:
             new_rect.w = min(content_width + self.padding[0] * 2, self.max_width)
-        elif content_width < self.inner_rect.w and self.min_width < self.rect.w:
-            new_rect.w = max(content_width + self.padding[0] * 2, self.min_width)
+        elif content_width < self.inner_rect.w and floor_w < self.rect.w:
+            new_rect.w = max(content_width + self.padding[0] * 2, floor_w)
 
         if content_height > self.inner_rect.h and self.max_height > self.rect.h:
             new_rect.h = min(content_height + self.padding[1] * 2, self.max_height)
-        elif content_height < self.inner_rect.h and self.min_height < self.rect.h:
-            new_rect.h = max(content_height + self.padding[1] * 2, self.min_height)
+        elif content_height < self.inner_rect.h and floor_h < self.rect.h:
+            new_rect.h = max(content_height + self.padding[1] * 2, floor_h)
 
         self.rect = new_rect
 
