@@ -1,3 +1,5 @@
+"""Draggable value on a horizontal or vertical track."""
+
 import typing
 
 import pygame
@@ -159,7 +161,15 @@ class Slider(Widget):
         self.dirty = max(self.dirty, DIRTY_CONTENT)
 
     def on_mouse_down(self, event: pygame.event.Event, received: bool) -> bool:
-        """Start a drag and move the thumb when the click lands on the slider."""
+        """Start a drag and move the thumb when the click lands on the slider.
+
+        Args:
+            event: Mouse button-down event.
+            received: Whether an earlier handler already consumed ``event``.
+
+        Returns:
+            ``True`` when this slider takes the click.
+        """
         if received or event.button != 1 or not self.abs_rect.collidepoint(event.pos):
             return False
         self.focused = True
@@ -168,21 +178,45 @@ class Slider(Widget):
         return True
 
     def on_mouse_move(self, event: pygame.event.Event, received: bool) -> bool:
-        """Follow the pointer while a drag is in progress."""
+        """Follow the pointer while a drag is in progress.
+
+        Args:
+            event: Mouse motion event. ``event.pos`` is the pointer.
+            received: Whether an earlier handler already consumed ``event``.
+
+        Returns:
+            ``True`` while a drag is in progress.
+        """
         if not self._dragging:
             return False
         self._set_from_pos(event.pos)
         return True
 
     def on_mouse_up(self, event: pygame.event.Event, received: bool) -> bool:
-        """End a drag."""
+        """End a drag.
+
+        Args:
+            event: Mouse button-up event.
+            received: Whether an earlier handler already consumed ``event``.
+
+        Returns:
+            ``True`` when this call ends a drag.
+        """
         if not self._dragging or event.button != 1:
             return False
         self._dragging = False
         return True
 
     def on_key(self, event: pygame.event.Event, received: bool) -> bool:
-        """Nudge the value while this slider is focused. Tab is left alone."""
+        """Nudge the value while this slider is focused. Tab is left alone.
+
+        Args:
+            event: Key-down event.
+            received: Whether an earlier handler already consumed ``event``.
+
+        Returns:
+            ``True`` when this slider changes its value from ``event``.
+        """
         if not self.focused or received:
             return False
         decrease, increase = self._key_directions()

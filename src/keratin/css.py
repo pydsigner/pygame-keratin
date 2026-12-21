@@ -61,6 +61,12 @@ _SIMPLE: dict[str, typing.Callable[[list[_Token]], tuple[str, object]]] = {
 def parse_stylesheet(text: str) -> list[tuple[str, dict[str, object]]]:
     """Return ``(selector, declarations)`` pairs from a CSS stylesheet.
 
+    Args:
+        text: Stylesheet source.
+
+    Returns:
+        Rules in source order. Each declaration map uses widget attribute names.
+
     Raises:
         ValueError: If a rule uses a property or value outside the subset.
     """
@@ -141,12 +147,20 @@ class _BackgroundRule:
         self.used = False
 
     def shorthand(self, tokens: list[_Token]) -> None:
-        """Replace the color and images, as the ``background`` shorthand does."""
+        """Replace the color and images, as the ``background`` shorthand does.
+
+        Args:
+            tokens: Declaration value of the ``background`` property.
+        """
         self.used = True
         self.color, self.images = _background_layers(tokens)
 
     def build(self) -> Background | None:
-        """Return the background this rule described, if it described one."""
+        """Return the background this rule described, if it described one.
+
+        Returns:
+            The background for this rule, or ``None`` when it set no color or image.
+        """
         if not self.used:
             return None
         layers: list[Layer] = []
@@ -165,7 +179,12 @@ class _BorderRule:
         self.style: str | None = None
 
     def take(self, name: str, tokens: list[_Token]) -> None:
-        """Read one border declaration. A later declaration replaces that part."""
+        """Read one border declaration. A later declaration replaces that part.
+
+        Args:
+            name: ``border``, ``border-width``, ``border-color``, or ``border-style``.
+            tokens: Declaration value.
+        """
         if name == 'border':
             self.width, self.color, self.style = _border_shorthand(tokens)
             return
@@ -178,7 +197,11 @@ class _BorderRule:
         self.style = _border_style(tokens)
 
     def apply(self, props: dict[str, object]) -> None:
-        """Write the border parts this rule set onto ``props``."""
+        """Write the border parts this rule set onto ``props``.
+
+        Args:
+            props: Widget attributes collected for this rule.
+        """
         if self.style == 'none':
             props['border_width'] = 0
         elif self.width is not None:

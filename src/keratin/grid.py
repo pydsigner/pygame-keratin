@@ -1,3 +1,5 @@
+"""Row and column placement, like Tk's grid."""
+
 import typing
 
 import numpy as np
@@ -85,6 +87,16 @@ class GridContainer(Container[GridLocation]):
                  h_align: AlignHorizontal = ALIGN_CENTER,
                  v_align: AlignVertical = ALIGN_CENTER,
                  **kw):
+        """Create a grid.
+
+        Args:
+            spacing: Gap between tracks, in pixels.
+            h_align: Horizontal placement of a child inside a span that is
+                wider than the child's maximum width.
+            v_align: Vertical placement of a child inside a span that is
+                taller than the child's maximum height.
+            **kw: ``Container`` arguments.
+        """
         super().__init__(**kw)
         self.spacing = spacing
         self.h_align: AlignHorizontal = h_align
@@ -104,6 +116,11 @@ class GridContainer(Container[GridLocation]):
         """Add ``child`` at ``column`` and ``row``.
 
         ``columnspan`` and ``rowspan`` default to 1.
+
+        Args:
+            child: Widget to place.
+            **location: ``column`` and ``row``, plus optional ``columnspan``
+                and ``rowspan``.
 
         Raises:
             TypeError: If ``column`` or ``row`` is missing.

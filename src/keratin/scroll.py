@@ -1,3 +1,5 @@
+"""Viewport that scrolls a stack of children."""
+
 import pygame
 
 from .container import Container
@@ -19,9 +21,9 @@ class ScrollContainer(Container):
     are not content children, so they stay on the edge instead of scrolling
     away.
 
-        Mouse clicks outside the viewport, including on a bar, are not delivered to
-        the scrolled children. A click outside this container is left unhandled
-        so a parent can still offer it to siblings.
+    Mouse clicks outside the viewport, including on a bar, are not delivered to
+    the scrolled children. A click outside this container is left unhandled
+    so a parent can still offer it to siblings.
     """
 
     def __init__(self, *, spacing: float = 0, bar_size: float = 14,
@@ -126,7 +128,15 @@ class ScrollContainer(Container):
                 yield from bar.iter_focusable()
 
     def focusable_at(self, pos: tuple[float, float]) -> Widget | None:
-        """Hit-test content inside the viewport, then the scroll bars."""
+        """Hit-test content inside the viewport, then the scroll bars.
+
+        Args:
+            pos: Screen coordinates of the pointer.
+
+        Returns:
+            The focusable content or bar at ``pos``, this container when it
+            is focusable there, or ``None`` when ``pos`` is outside.
+        """
         if not self.visible or getattr(self, '_rect', None) is None or not self.abs_rect.collidepoint(pos):
             return None
         if self._viewport_abs().collidepoint(pos):
@@ -142,7 +152,11 @@ class ScrollContainer(Container):
         return Widget.focusable_at(self, pos)
 
     def focused_widget(self) -> Widget | None:
-        """Focused content, a focused scroll bar, or this container."""
+        """Focused content, a focused scroll bar, or this container.
+
+        Returns:
+            The focused widget in this subtree, or ``None``.
+        """
         found = super().focused_widget()
         if found is not None:
             return found
@@ -164,7 +178,11 @@ class ScrollContainer(Container):
         self._hbar.defocus()
 
     def update(self, dt: float):
-        """Update content and bars, then stack and scroll the children."""
+        """Update content and bars, then stack and scroll the children.
+
+        Args:
+            dt: Seconds since the previous update.
+        """
         super().update(dt)
         self._vbar.update(dt)
         self._hbar.update(dt)
@@ -196,7 +214,15 @@ class ScrollContainer(Container):
         self._paint_border()
 
     def handle_event(self, event: pygame.event.Event, received: bool) -> bool:
-        """Scroll with the wheel, let the bars drag, and clip clicks to the viewport."""
+        """Scroll with the wheel, let the bars drag, and clip clicks to the viewport.
+
+        Args:
+            event: Event to dispatch.
+            received: Whether an earlier widget already consumed ``event``.
+
+        Returns:
+            Whether a bar, the wheel, or the scrolled content consumed ``event``.
+        """
         if not self.visible or getattr(self, '_rect', None) is None:
             return False
         for bar in (self._vbar, self._hbar):

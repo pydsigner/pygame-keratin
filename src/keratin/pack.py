@@ -1,3 +1,5 @@
+"""Edge packing, like Tk's packer."""
+
 import typing
 
 import pygame
@@ -136,11 +138,21 @@ class PackContainer(Container[PackLocation]):
     """
 
     def __init__(self, *, spacing: float = 0, **kw):
+        """Create a packer.
+
+        Args:
+            spacing: Gap between packed children, in pixels.
+            **kw: ``Container`` arguments.
+        """
         super().__init__(**kw)
         self.spacing = spacing
 
     def add(self, child: Widget, **location: typing.Unpack[PackLocation]):
         """Add ``child`` packed at ``x`` and ``y``.
+
+        Args:
+            child: Widget to pack.
+            **location: ``x`` and ``y``, plus optional ``fill`` and ``expand``.
 
         Raises:
             TypeError: If ``x`` or ``y`` is missing.

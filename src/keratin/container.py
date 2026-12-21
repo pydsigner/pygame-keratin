@@ -40,6 +40,9 @@ class Container[T = _ChildLocation](Widget):
 
         If dimensions are not specified, the container will begin with zero
         size.
+
+        Args:
+            **kw: ``Widget`` arguments.
         """
         super().__init__(**kw)
         self.children: dict[Widget, T] = {}
@@ -51,11 +54,22 @@ class Container[T = _ChildLocation](Widget):
 
         The child is registered before its parent is set, so a stylesheet can
         see the new sibling while it restyles the child.
+
+        Args:
+            child: Widget to parent.
+            **location: Placement options for this container. A plain container
+                accepts none.
         """
         self.children[child] = typing.cast(T, dict(location))
         child.parent = self
 
     def remove(self, child: Widget | typing.Iterable[Widget]):
+        """Detach ``child`` and restyle the siblings that followed it.
+
+        Args:
+            child: One widget, or an iterable of widgets, to remove. A widget
+                that is not a child is still defocused and detached.
+        """
         if isinstance(child, Widget):
             followers: list[Widget] = []
             if child in self.children:
@@ -93,7 +107,15 @@ class Container[T = _ChildLocation](Widget):
             yield from child.iter_focusable()
 
     def focusable_at(self, pos: tuple[float, float]) -> Widget | None:
-        """Return the descendant focus should move to at ``pos``, if any."""
+        """Return the descendant focus should move to at ``pos``, if any.
+
+        Args:
+            pos: Screen coordinates of the pointer.
+
+        Returns:
+            The deepest focusable descendant at ``pos``, this container when
+            it is focusable there, or ``None``.
+        """
         if not self.visible:
             return None
         for child in self.children:
@@ -103,7 +125,12 @@ class Container[T = _ChildLocation](Widget):
         return super().focusable_at(pos)
 
     def focus_target(self) -> Widget | None:
-        """Focused descendant, otherwise the first place focus can be sent."""
+        """Focused descendant, otherwise the first place focus can be sent.
+
+        Returns:
+            The widget that should hold focus, or ``None`` when nothing here
+            can take it.
+        """
         if not self.visible:
             return None
         current = self.focused_widget()
@@ -116,7 +143,11 @@ class Container[T = _ChildLocation](Widget):
         return super().focus_target()
 
     def focused_widget(self) -> Widget | None:
-        """The focused descendant, or this container when it holds focus."""
+        """The focused descendant, or this container when it holds focus.
+
+        Returns:
+            The focused widget in this subtree, or ``None``.
+        """
         for child in self.children:
             found = child.focused_widget()
             if found is not None:
@@ -186,6 +217,13 @@ class Container[T = _ChildLocation](Widget):
         cursor, or clears focus when the click lands on this container but not
         on one. Only the root container, the one with no parent, does this, so
         nested containers do not move focus a second time.
+
+        Args:
+            event: Event to offer to this container and its children.
+            received: Whether an earlier widget already consumed ``event``.
+
+        Returns:
+            Whether this container or a child consumed ``event``.
         """
         if not self.visible:
             return False

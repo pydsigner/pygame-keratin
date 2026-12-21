@@ -50,9 +50,19 @@ class ColorLayer(Layer):
     """Solid fill of ``color`` across the widget."""
 
     def __init__(self, color: pygame.typing.ColorLike):
+        """Create a solid fill.
+
+        Args:
+            color: Color painted across the widget.
+        """
         self.color = color
 
     def copy(self) -> 'ColorLayer':
+        """Return a detached copy of this layer.
+
+        Returns:
+            A new :class:`ColorLayer` with the same color.
+        """
         return ColorLayer(self.color)
 
     def paint(self, target: pygame.Surface, size: tuple[int, int], cache: _Cache) -> None:
@@ -72,6 +82,13 @@ class ColorStop:
     """
 
     def __init__(self, color: pygame.typing.ColorLike, position: float | None = None):
+        """Create a stop.
+
+        Args:
+            color: Color of this stop.
+            position: Fraction from ``0`` to ``1``, or ``None`` to space this
+                stop evenly between its neighbors.
+        """
         self.color = color
         self.position = None if position is None else float(position)
 
@@ -94,12 +111,26 @@ class GradientLayer(Layer):
     """
 
     def __init__(self, *stops: StopLike, vertical: bool | None = None, direction: Direction = 'to bottom'):
+        """Create a linear gradient.
+
+        Args:
+            *stops: Colors or :class:`ColorStop` values, in order.
+            vertical: ``True`` is ``'to bottom'`` and ``False`` is ``'to right'``.
+                ``None`` leaves ``direction`` in charge.
+            direction: CSS angle in degrees, or a side or corner such as
+                ``'to bottom'``.
+        """
         if vertical is not None:
             direction = 'to bottom' if vertical else 'to right'
         self.direction = _linear_direction(direction)
         self.stops = _normalize_stops(stops)
 
     def copy(self) -> 'GradientLayer':
+        """Return a detached copy of this layer.
+
+        Returns:
+            A new :class:`GradientLayer` with the same stops and direction.
+        """
         return GradientLayer(*self.stops, direction=self.direction)
 
     def paint(self, target: pygame.Surface, size: tuple[int, int], cache: _Cache) -> None:
@@ -123,11 +154,24 @@ class RadialGradientLayer(Layer):
     """
 
     def __init__(self, *stops: StopLike, shape: str = 'ellipse', extent: str = 'closest-side'):
+        """Create a radial gradient centered on the widget.
+
+        Args:
+            *stops: Colors or :class:`ColorStop` values, from the center outward.
+            shape: ``'ellipse'`` or ``'circle'``.
+            extent: ``closest-side``, ``farthest-side``, ``closest-corner``, or
+                ``farthest-corner``.
+        """
         self.shape = _choice('shape', shape, _SHAPES)
         self.extent = _choice('extent', extent, _EXTENTS)
         self.stops = _normalize_stops(stops)
 
     def copy(self) -> 'RadialGradientLayer':
+        """Return a detached copy of this layer.
+
+        Returns:
+            A new :class:`RadialGradientLayer` with the same stops, shape, and extent.
+        """
         return RadialGradientLayer(*self.stops, shape=self.shape, extent=self.extent)
 
     def paint(self, target: pygame.Surface, size: tuple[int, int], cache: _Cache) -> None:
@@ -159,10 +203,22 @@ class RectGradientLayer(Layer):
     """
 
     def __init__(self, *stops: StopLike, radius: int = 0):
+        """Create a gradient that ends on a rounded rectangle.
+
+        Args:
+            *stops: Colors or :class:`ColorStop` values, from the center outward.
+            radius: Corner radius of the gradient shape, in pixels. ``0`` keeps
+                the corners square.
+        """
         self.stops = _normalize_stops(stops)
         self.radius = max(0, int(radius))
 
     def copy(self) -> 'RectGradientLayer':
+        """Return a detached copy of this layer.
+
+        Returns:
+            A new :class:`RectGradientLayer` with the same stops and radius.
+        """
         return RectGradientLayer(*self.stops, radius=self.radius)
 
     def paint(self, target: pygame.Surface, size: tuple[int, int], cache: _Cache) -> None:
@@ -185,14 +241,32 @@ class ImageLayer(Layer):
     """
 
     def __init__(self, image: pygame.Surface, *, mask: bool = False):
+        """Create an image layer.
+
+        Args:
+            image: Surface blitted at the widget origin.
+            mask: When true, layers already painted show through only where
+                ``image`` is opaque.
+        """
         self.image = image
         self.mask = mask
 
     def copy(self) -> 'ImageLayer':
+        """Return a detached copy of this layer.
+
+        Returns:
+            A new :class:`ImageLayer` using the same surface and mask flag.
+        """
         return ImageLayer(self.image, mask=self.mask)
 
     def paint(self, target: pygame.Surface, size: tuple[int, int], cache: _Cache) -> None:
-        """Blit this image, masking lower layers first when ``mask`` is set."""
+        """Blit this image, masking lower layers first when ``mask`` is set.
+
+        Args:
+            target: Surface the layer paints into.
+            size: Width and height of the widget image, in pixels.
+            cache: Surfaces reused across paints of this background.
+        """
         if self.mask:
             target.blit(_coverage(size, self.image, cache), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         target.blit(self.image, (0, 0))
@@ -202,7 +276,15 @@ class ImageLayer(Layer):
 
 
 def fill(color: pygame.typing.ColorLike, *, radius: int = 0) -> 'Background':
-    """A one-color background, optionally clipped to ``radius``."""
+    """A one-color background, optionally clipped to ``radius``.
+
+    Args:
+        color: Fill color of the single layer.
+        radius: Corner radius in pixels. ``0`` leaves the background square.
+
+    Returns:
+        A :class:`Background` containing one :class:`ColorLayer`.
+    """
     return Background(ColorLayer(color), radius=radius)
 
 
@@ -215,6 +297,12 @@ class Background:
     """
 
     def __init__(self, *layers: Layer, radius: int = 0):
+        """Create a layer stack.
+
+        Args:
+            *layers: Painters drawn from bottom to top.
+            radius: Corner radius in pixels. ``0`` leaves the stack square.
+        """
         self._layers = list(layers)
         self._radius = max(0, int(radius))
         self._owner: Widget | None = None
@@ -222,12 +310,21 @@ class Background:
         self._cache: _Cache = {}
 
     def bind(self, owner: 'Widget', on_change: typing.Callable[[], None]) -> None:
-        """Remember the widget that should redraw when this background changes."""
+        """Remember the widget that should redraw when this background changes.
+
+        Args:
+            owner: Widget whose rectangle generated layers follow.
+            on_change: Called after ``layers`` or ``radius`` is replaced.
+        """
         self._owner = owner
         self._on_change = on_change
 
     def copy(self) -> 'Background':
-        """Return an unbound background with the same layers and radius."""
+        """Return an unbound background with the same layers and radius.
+
+        Returns:
+            A new :class:`Background` that is not bound to a widget.
+        """
         return Background(*(layer.copy() for layer in self._layers), radius=self._radius)
 
     def __eq__(self, other: object) -> bool:
@@ -256,7 +353,11 @@ class Background:
         self._touch()
 
     def paint(self, target: pygame.Surface) -> None:
-        """Replace ``target`` with this stack at the owner's current size."""
+        """Replace ``target`` with this stack at the owner's current size.
+
+        Args:
+            target: Surface to clear and paint into.
+        """
         target.fill((0, 0, 0, 0))
         size = self._size(target)
         if size[0] <= 0 or size[1] <= 0:

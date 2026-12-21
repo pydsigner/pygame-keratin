@@ -1,3 +1,4 @@
+"""Text drawn with the cascaded font fields."""
 
 import pygame
 
@@ -39,6 +40,14 @@ class Label(Widget):
                  *,
                  text_align: tuple[AlignHorizontal, AlignVertical] = (ALIGN_LEFT, ALIGN_TOP),
                  **kw):
+        """Create a label.
+
+        Args:
+            text: Text to draw. Newlines stay on their own lines.
+            color: Text color.
+            text_align: Horizontal and vertical alignment inside the label.
+            **kw: ``Widget`` arguments, including the font fields.
+        """
         super().__init__(**kw)
         self._text = text
         self._color = color
@@ -154,6 +163,7 @@ class Label(Widget):
 
     @property
     def rect(self) -> pygame.FRect:
+        """Position and size. Assigning a size records the wrap width and redraws."""
         return self._rect
     @rect.setter
     def rect(self, value: pygame.FRect):
@@ -174,6 +184,7 @@ class Label(Widget):
 
     @property
     def inner_rect(self) -> pygame.FRect:
+        """Rectangle of the rendered text. Assigning it resizes the label to fit."""
         return self._inner_rect
     @inner_rect.setter
     def inner_rect(self, value: pygame.FRect):
@@ -191,6 +202,7 @@ class Label(Widget):
 
     @property
     def text_align(self) -> tuple[AlignHorizontal, AlignVertical]:
+        """Horizontal and vertical alignment of the text inside the label."""
         return self._text_align
     @text_align.setter
     def text_align(self, value: tuple[AlignHorizontal, AlignVertical]):
@@ -216,6 +228,7 @@ class Label(Widget):
 
     @property
     def text(self) -> str:
+        """The label's text, including newlines."""
         return self._text
     @text.setter
     def text(self, value: str):
@@ -225,7 +238,8 @@ class Label(Widget):
         self._render_text()
 
     @property
-    def color(self):
+    def color(self) -> pygame.typing.ColorLike:
+        """Text color."""
         return self._color
     @color.setter
     def color(self, value: pygame.typing.ColorLike):

@@ -42,6 +42,9 @@ cq = [
     "pytest",
     "pytest-cov",
 ]
+docs = [
+    "sphinx>=8.1",
+]
 
 [tool.setuptools.package-data]
 keratin = ["defaults.css"]
@@ -82,6 +85,7 @@ persistent = true
 # version used to run pylint.
 py-version = "3.13"
 extension-pkg-allow-list = ["pygame"]
+load-plugins = ["pylint.extensions.docparams"]
 
 [tool.pylint.basic]
 # Naming style matching correct argument names.
@@ -211,6 +215,13 @@ score = true
 # and msvs (visual studio). You can also give a reporter class, e.g.
 # mypackage.mymodule.MyReporterClass.
 output-format = "colorized"
+
+[tool.pylint.parameter_documentation]
+accept-no-param-doc = false
+accept-no-raise-doc = false
+accept-no-return-doc = false
+accept-no-yields-doc = false
+default-docstring-type = "google"
 
 [tool.pylint.similarities]
 # Comments are removed from the similarity computation

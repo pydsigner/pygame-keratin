@@ -75,7 +75,11 @@ class TagSet(MutableSet[str]):
         return f'{{{names}}}'
 
     def add(self, value: str) -> None:
-        """Add ``value`` and restyle when it was not already present."""
+        """Add ``value`` and restyle when it was not already present.
+
+        Args:
+            value: Tag name. An empty name or one with spaces is rejected.
+        """
         tag = _tag_name(value)
         if tag in self._data:
             return
@@ -83,7 +87,11 @@ class TagSet(MutableSet[str]):
         self._changed()
 
     def discard(self, value: object) -> None:
-        """Remove ``value`` and restyle when it was present."""
+        """Remove ``value`` and restyle when it was present.
+
+        Args:
+            value: Tag name. Other types are ignored.
+        """
         if not isinstance(value, str):
             return
         if value not in self._data:
@@ -92,7 +100,11 @@ class TagSet(MutableSet[str]):
         self._changed()
 
     def replace(self, values: Iterable[str]) -> None:
-        """Replace the contents with ``values`` and restyle once if they differ."""
+        """Replace the contents with ``values`` and restyle once if they differ.
+
+        Args:
+            values: Tag names that replace the current set.
+        """
         new = {_tag_name(value) for value in values}
         if new == self._data:
             return
@@ -128,7 +140,12 @@ class _Subject:
 
 
 def element_names(cls: type) -> frozenset[str]:
-    """Type names that select ``cls``, including superclasses and hyphenated forms."""
+    """Type names that select ``cls``, including superclasses and hyphenated forms.
+
+    Returns:
+        Lowercase type names and their hyphenated forms, such as ``textbutton``
+        and ``text-button``.
+    """
     names: set[str] = set()
     for klass in cls.mro():
         if klass is object:
@@ -213,6 +230,12 @@ def parse_subject(selector: str) -> tuple[str | None, set[str], str | None]:
 
     ``""`` and ``"*"`` describe any widget and add no tags. Combinators are
     rejected; use them in :meth:`StyleManager.add`, not when constructing.
+
+    Args:
+        selector: Simple selector such as ``".menu"`` or ``"button#save"``.
+
+    Returns:
+        The type name, or ``None``; the tag names; and the id, or ``None``.
     """
     if selector in ('', '*'):
         return None, set(), None
@@ -249,7 +272,16 @@ def _read_subject(selector: str, tree: object) -> tuple[str | None, set[str], st
 
 
 def matches(tree: object, node: 'Widget | _Subject') -> bool:
-    """Whether ``tree`` matches ``node`` in its parent chain."""
+    """Whether ``tree`` matches ``node`` in its parent chain.
+
+    Args:
+        tree: Parsed selector tree.
+        node: Widget or subject to test.
+
+    Returns:
+        ``True`` when ``node`` matches ``tree``, walking ancestors for a
+        descendant combinator and previous siblings for ``+`` and ``~``.
+    """
     if isinstance(tree, CombinedSelector):
         return _matches_combined(tree, node)
     if isinstance(tree, Negation):
@@ -371,6 +403,10 @@ class StyleManager:
         ``font_size``. A single number for ``padding`` is still normalized by the
         widget to ``(padding, padding)``.
 
+        Args:
+            selector: CSS selector. Combinators and selector groups are allowed.
+            **declarations: Widget attribute names and the values to set.
+
         Raises:
             ValueError: If ``selector`` is invalid or uses an unsupported feature.
         """
@@ -384,6 +420,9 @@ class StyleManager:
     def parse(self, stylesheet: str) -> None:
         """Append every rule in a CSS ``stylesheet``.
 
+        Args:
+            stylesheet: CSS source.
+
         Raises:
             ValueError: If a selector or declaration is outside the supported subset.
         """
@@ -391,7 +430,11 @@ class StyleManager:
             self.add(selector, **declarations)
 
     def load(self, path: str | pathlib.Path) -> None:
-        """Read CSS from ``path`` and append its rules."""
+        """Read CSS from ``path`` and append its rules.
+
+        Args:
+            path: Filesystem path of a CSS file, read as UTF-8.
+        """
         self.parse(pathlib.Path(path).read_text(encoding='utf-8'))
 
     def load_defaults(self) -> None:
@@ -409,11 +452,20 @@ class StyleManager:
                **location: typing.Unpack[T]) -> typing.Callable[..., W]:  # pyright: ignore[reportGeneralTypeIssues]
         """Create a ``cls`` described by ``subject`` and apply matching rules.
 
-        ``args`` and ``kwargs`` are the widget constructor arguments. They
-        override stylesheet values of the same name. The widget and the
-        children it already owns use this manager. ``location`` keywords are
-        forwarded to ``parent.add`` when ``parent`` is given, for example
-        ``column`` and ``row`` on a grid.
+        The returned callable's arguments are the widget constructor arguments.
+        They override stylesheet values of the same name. The widget and the
+        children it already owns use this manager.
+
+        Args:
+            cls: Widget class to construct.
+            subject: Simple selector for the new widget, such as ``".menu"``
+                or ``"button.negative"``. ``""`` adds no tags or id.
+            parent: Container that receives the widget, or ``None``.
+            **location: Keywords forwarded to ``parent.add``, for example
+                ``column`` and ``row`` on a grid.
+
+        Returns:
+            A callable that builds the widget and applies the matching rules.
 
         Raises:
             TypeError: If ``subject`` names a type ``cls`` is not.
@@ -437,7 +489,14 @@ class StyleManager:
         return _create
 
     def styles_for(self, widget: 'Widget | _Subject') -> dict[str, object]:
-        """Return the winning declaration for each property that matches ``widget``."""
+        """Return the winning declaration for each property that matches ``widget``.
+
+        Args:
+            widget: Widget or subject to match.
+
+        Returns:
+            The winning value of each property, using specificity and source order.
+        """
         chosen: dict[str, tuple[tuple[int, int, int], int, object]] = {}
         for rule in self._rules:
             if not matches(rule.tree, widget):
@@ -450,15 +509,27 @@ class StyleManager:
         return {name: item[2] for name, item in chosen.items()}
 
     def apply(self, widget: 'Widget') -> None:
-        """Write :meth:`styles_for` onto ``widget``."""
+        """Write :meth:`styles_for` onto ``widget``.
+
+        Args:
+            widget: Widget to restyle.
+        """
         widget.apply_styles(self.styles_for(widget))
 
     def bind(self, widget: 'Widget') -> None:
-        """Register ``widget`` so later :meth:`add` calls restyle it."""
+        """Register ``widget`` so later :meth:`add` calls restyle it.
+
+        Args:
+            widget: Widget to track.
+        """
         self._widgets.add(widget)
 
     def unbind(self, widget: 'Widget') -> None:
-        """Stop restyling ``widget`` when rules change."""
+        """Stop restyling ``widget`` when rules change.
+
+        Args:
+            widget: Widget to stop tracking.
+        """
         self._widgets.discard(widget)
 
     def _refresh(self) -> None:

@@ -1,3 +1,5 @@
+"""Single-line text field."""
+
 import typing
 
 import pygame
@@ -146,18 +148,35 @@ class Entry(Widget):
         self._render_text()
 
     def on_resize(self, old_rect: pygame.FRect | None, new_rect: pygame.FRect):
-        """Rebuild ``image`` and keep the caret inside the field."""
+        """Rebuild ``image`` and keep the caret inside the field.
+
+        Args:
+            old_rect: Previous rectangle, or ``None`` the first time one is assigned.
+            new_rect: Rectangle that was just assigned.
+        """
         super().on_resize(old_rect, new_rect)
         if hasattr(self, '_scroll'):
             self._ensure_cursor_visible()
 
     def on_focus_changed(self, focused: bool) -> None:
-        """Show the caret and enable text input, or hide the caret when blurred."""
+        """Show the caret and enable text input, or hide the caret when blurred.
+
+        Args:
+            focused: Whether this field now holds keyboard focus.
+        """
         self._restart_cursor()
         self._set_text_input(focused)
 
     def on_click(self, event: pygame.event.Event, received: bool) -> bool:
-        """Focus the field and move the caret to the click."""
+        """Focus the field and move the caret to the click.
+
+        Args:
+            event: Mouse button-down event.
+            received: Whether an earlier handler already consumed ``event``.
+
+        Returns:
+            ``True`` when this field takes the click.
+        """
         if received or event.button != 1 or not self.abs_rect.collidepoint(event.pos):
             return False
         self.focused = True
@@ -165,7 +184,15 @@ class Entry(Widget):
         return True
 
     def on_key(self, event: pygame.event.Event, received: bool) -> bool:
-        """Edit the field when it is focused. Printable text arrives via ``TEXTINPUT``."""
+        """Edit the field when it is focused. Printable text arrives via ``TEXTINPUT``.
+
+        Args:
+            event: Key-down event.
+            received: Whether an earlier handler already consumed ``event``.
+
+        Returns:
+            ``True`` when this field is focused and the key was not already consumed.
+        """
         if not self.focused or received:
             return False
         key = event.key
@@ -190,14 +217,26 @@ class Entry(Widget):
         return True
 
     def on_text(self, event: pygame.event.Event, received: bool) -> bool:
-        """Insert ``TEXTINPUT`` text at the caret."""
+        """Insert ``TEXTINPUT`` text at the caret.
+
+        Args:
+            event: Text-input event. ``event.text`` is the characters to insert.
+            received: Whether an earlier handler already consumed ``event``.
+
+        Returns:
+            ``True`` when the characters were inserted.
+        """
         if not self.focused or received:
             return False
         self._insert(event.text)
         return True
 
     def update(self, dt: float):
-        """Blink the caret while this field is focused."""
+        """Blink the caret while this field is focused.
+
+        Args:
+            dt: Seconds since the previous update.
+        """
         if not self.focused:
             return
         self._blink += dt

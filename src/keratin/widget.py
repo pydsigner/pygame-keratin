@@ -1,3 +1,5 @@
+"""Drawable widgets, focus, and the style properties they share."""
+
 import functools
 import inspect
 import typing
@@ -254,7 +256,7 @@ class Widget(BoxMixin):
             self.on_resize(old_rect, self._rect)
 
     @property
-    def abs_rect(self):
+    def abs_rect(self) -> pygame.FRect:
         """``rect`` translated into screen coordinates through ``parent``."""
         if self.parent:
             _p = self.parent.abs_rect
@@ -448,6 +450,12 @@ class Widget(BoxMixin):
         rules keep using their original pixel values; applying them multiplies
         those pixels by this scale. Text is rendered again at the scaled font
         size.
+
+        Args:
+            value: New scale. ``1`` is the size the widget was built at.
+
+        Raises:
+            ValueError: If ``value`` is not positive.
         """
         if value <= 0:
             raise ValueError(f'scale must be positive, not {value!r}')
@@ -643,9 +651,11 @@ class Widget(BoxMixin):
     def defocus_except(self, keep: 'Widget') -> None:
         """Defocus every descendant except ``keep``, then tell our parent.
 
-        ``keep`` is the widget that is taking focus, or an ancestor of it.
         Descendants are the widgets ``iter_style_children`` yields. Parent
         widgets repeat the same exclusion so the rest of the tree loses focus.
+
+        Args:
+            keep: Widget that is taking focus, or an ancestor of it.
         """
         for child in list(self.iter_style_children()):
             if child is not keep:
@@ -677,6 +687,12 @@ class Widget(BoxMixin):
 
         A focusable widget that contains ``pos`` returns itself. Containers
         offer a descendant first, which is where a click should send focus.
+
+        Args:
+            pos: Screen coordinates of the pointer.
+
+        Returns:
+            This widget when it is focusable and contains ``pos``, or ``None``.
         """
         if (self.visible and self.focusable and getattr(self, '_rect', None) is not None
                 and self.abs_rect.collidepoint(pos)):
@@ -688,19 +704,30 @@ class Widget(BoxMixin):
 
         Visible focusable widgets return themselves. Containers prefer the
         widget that already holds focus, then the first focusable descendant.
+
+        Returns:
+            The widget that should take focus, or ``None``.
         """
         if self.visible and self.focusable:
             return self
         return None
 
     def focused_widget(self) -> 'Widget | None':
-        """Return the focused widget in this subtree, or ``None``."""
+        """Return the focused widget in this subtree, or ``None``.
+
+        Returns:
+            This widget when it holds focus, or ``None``.
+        """
         if self._focused:
             return self
         return None
 
     def take_focus(self) -> bool:
-        """Focus ``focus_target`` and return whether a widget holds focus."""
+        """Focus ``focus_target`` and return whether a widget holds focus.
+
+        Returns:
+            Whether a widget in this subtree holds focus after the call.
+        """
         target = self.focus_target()
         if target is None:
             return False
@@ -712,8 +739,13 @@ class Widget(BoxMixin):
     def cycle_focus(self, reverse: bool = False) -> bool:
         """Move focus to the next focusable widget in this tree.
 
-        The walk starts at the root. ``reverse`` moves backward. Returns
-        whether a widget holds focus afterward.
+        The walk starts at the root.
+
+        Args:
+            reverse: Move backward through the focusable widgets.
+
+        Returns:
+            Whether a widget holds focus afterward.
         """
         root: Widget = self
         while root.parent is not None:
@@ -745,16 +777,22 @@ class Widget(BoxMixin):
     def on_resize(self, old_rect: pygame.FRect | None, new_rect: pygame.FRect):
         """Allocate a new ``image`` after ``rect`` changes size.
 
-        ``old_rect`` is ``None`` the first time a rectangle is assigned.
+        Args:
+            old_rect: Previous rectangle, or ``None`` the first time one is assigned.
+            new_rect: Rectangle that was just assigned.
         """
         self.image = pygame.Surface(new_rect.size, pygame.SRCALPHA)
 
     def handle_event(self, event: pygame.event.Event, received: bool) -> bool:
         """Dispatch ``event`` to the handler registered for its type.
 
-        Returns ``False`` when the widget is hidden, when no handler is
-        registered, or when the handler declines the event. ``received`` is
-        ``True`` when an earlier widget already consumed it.
+        Args:
+            event: Event to dispatch.
+            received: Whether an earlier widget already consumed ``event``.
+
+        Returns:
+            ``False`` when the widget is hidden, when no handler is registered,
+            or when the handler declines the event. Otherwise the handler's result.
         """
         if not self.visible:
             return False
@@ -768,6 +806,9 @@ class Widget(BoxMixin):
         The base widget has no children. Containers yield their children.
         Override this when a subclass parents widgets that descendant selectors
         should match.
+
+        Returns:
+            An empty iterator. Containers yield their children instead.
         """
         return iter(())
 
@@ -793,7 +834,11 @@ class Widget(BoxMixin):
             sibling.restyle()
 
     def claim_styled(self, name: str) -> None:
-        """Mark ``name`` as set by the stylesheet with nothing to restore."""
+        """Mark ``name`` as set by the stylesheet with nothing to restore.
+
+        Args:
+            name: Widget attribute the stylesheet now owns.
+        """
         self._style.managed.add(name)
         self._style.base[name] = _ABSENT
 
@@ -803,6 +848,12 @@ class Widget(BoxMixin):
         Names in ``_style.inline`` were passed by the caller when the widget
         was built and are left alone. A property the stylesheet stops setting
         goes back to the value it had before the stylesheet first set it.
+
+        Args:
+            styles: Property names and the values the stylesheet wants set.
+
+        Raises:
+            TypeError: If ``border_radius`` is not a number.
         """
         self._drop_unmatched_styles(styles)
         pending = dict(styles)
