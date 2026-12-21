@@ -270,9 +270,11 @@ def _images(tokens: list[_Token]) -> list[Layer]:
     return images
 
 
+_gradient_types = frozenset({'linear-gradient', 'radial-gradient', 'rect-gradient'})
 def _gradient_token(tokens: list[_Token]) -> tinycss2.ast.FunctionBlock | None:
-    if len(tokens) == 1 and isinstance(tokens[0], tinycss2.ast.FunctionBlock):
-        if tokens[0].name.lower() in ('linear-gradient', 'radial-gradient', 'rect-gradient'):
+    if (len(tokens) == 1
+        and isinstance(tokens[0], tinycss2.ast.FunctionBlock)
+        and tokens[0].name.lower() in _gradient_types):
             return tokens[0]
     return None
 
@@ -357,7 +359,7 @@ def _radial_preamble(tokens: list[_Token]) -> tuple[str, str]:
     while index < len(tokens):
         token = tokens[index]
         if not isinstance(token, tinycss2.ast.IdentToken):
-            raise ValueError('unsupported radial-gradient shape')
+            raise ValueError('unsupported radial-gradient shape')  # noqa: TRY004
         word = token.value.lower()
         if word in _SHAPES:
             shape = word
@@ -391,7 +393,7 @@ def _stop_positions(tokens: list[_Token]) -> list[float]:
     positions = []
     for token in tokens:
         if not isinstance(token, tinycss2.ast.PercentageToken):
-            raise ValueError('gradient stop positions must be percentages')
+            raise ValueError('gradient stop positions must be percentages')  # noqa: TRY004
         positions.append(token.value / 100.0)
     if len(positions) > 2:
         raise ValueError('a color stop accepts at most two positions')
@@ -472,7 +474,7 @@ def _alpha(token: _Token) -> int:
 
 
 def _clamp(value: float) -> int:
-    return max(0, min(255, int(round(value))))
+    return max(0, min(255, round(value)))
 
 
 def _box(name: str, tokens: list[_Token]) -> dict[str, object]:
@@ -501,7 +503,7 @@ def _rate(tokens: list[_Token], label: str) -> float | tuple[float, float]:
     values: list[float] = []
     for token in tokens:
         if not isinstance(token, tinycss2.ast.NumberToken):
-            raise ValueError(f'{label} must be a unitless number')
+            raise ValueError(f'{label} must be a unitless number')  # noqa: TRY004
         values.append(float(token.value))
     if len(values) == 1:
         return values[0]
@@ -531,7 +533,7 @@ def _font_family(tokens: list[_Token]) -> str:
         if isinstance(token, tinycss2.ast.IdentToken):
             names.append(token.value)
         else:
-            raise ValueError('unsupported font-family')
+            raise ValueError('unsupported font-family')  # noqa: TRY004
     if not names:
         raise ValueError('expected a font-family')
     return ' '.join(names)

@@ -41,7 +41,7 @@ class _StyleState:
     """Per-widget stylesheet bookkeeping."""
 
     def __init__(self, owner: 'Widget'):
-        self.manager: 'StyleManager | None' = None
+        self.manager: StyleManager | None = None
         self.tags = TagSet(owner)
         self.css_id: str | None = None
         self.base: dict[str, object] = {}
@@ -401,7 +401,7 @@ class Widget(BoxMixin):
         )
 
     def _inherited(self, name: str, default: typing.Any) -> typing.Any:
-        widget: 'Widget | None' = self
+        widget: Widget | None = self
         while widget is not None:
             if name in widget.__dict__ and widget.__dict__[name] is not None:
                 return widget.__dict__[name]
@@ -822,7 +822,7 @@ class Widget(BoxMixin):
             self._remember_style_base('border_radius')
         radius = self._scaled_style('border_radius', radius)
         if not _values_equal(self.border_radius, radius):
-            setattr(self, 'border_radius', radius)
+            self.border_radius = radius
 
     def _drop_unmatched_styles(self, styles: typing.Mapping[str, object]) -> None:
         for name in list(self._style.managed):

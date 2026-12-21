@@ -185,7 +185,7 @@ def _validate(tree: object) -> None:
         return
     if isinstance(tree, (Function, Attrib)):
         feature = type(tree).__name__.lower()
-        raise ValueError(
+        raise ValueError(  # noqa: TRY004
             f'unsupported selector feature ({feature}); use type names, tags, ids, '
             ':not(), :hover, :pressed, and the combinators " ", ">", "+", "~"'
         )
@@ -241,7 +241,7 @@ def _read_subject(selector: str, tree: object) -> tuple[str | None, set[str], st
             element = tree.element
             break
         else:
-            raise ValueError(
+            raise ValueError(  # noqa: TRY004
                 f'{selector!r} must describe one widget, without combinators; '
                 'for example ".menu" or "button.negative#save"'
             )
@@ -361,7 +361,7 @@ class StyleManager:
 
     def __init__(self):
         self._rules: list[_Rule] = []
-        self._widgets: weakref.WeakSet['Widget'] = weakref.WeakSet()
+        self._widgets: weakref.WeakSet[Widget] = weakref.WeakSet()
         self._order = 0
 
     def add(self, selector: str, **declarations: object) -> None:
