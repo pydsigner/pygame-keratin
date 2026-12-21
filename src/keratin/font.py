@@ -37,22 +37,28 @@ def render_text(font: pygame.font.Font,
                 wraplength: int = 0) -> pygame.Surface:
     """Render ``text``, stroking it by ``outline_width`` when that is positive.
 
+    The call uses ``font.align`` for wrapped and multiline lines. Cached fonts
+    are shared, so this restores ``pygame.FONT_LEFT`` afterwards.
+
     The glyph origin stays ``outline_width`` pixels in from the surface origin,
     so a caret measured with ``font.size`` still lines up when the surface is
     blitted that far up and left.
     """
-    fill = font.render(text, True, color, wraplength=wraplength)
-    width = int(outline_width)
-    if width <= 0 or outline_color is None:
-        return fill
-    outline = font.render(text, True, outline_color, wraplength=wraplength)
-    surface = pygame.Surface(
-        (fill.get_width() + width * 2, fill.get_height() + width * 2),
-        pygame.SRCALPHA,
-    )
-    for dy in range(-width, width + 1):
-        for dx in range(-width, width + 1):
-            if dx * dx + dy * dy <= width * width and (dx or dy):
-                surface.blit(outline, (width + dx, width + dy))
-    surface.blit(fill, (width, width))
-    return surface
+    try:
+        fill = font.render(text, True, color, wraplength=wraplength)
+        width = int(outline_width)
+        if width <= 0 or outline_color is None:
+            return fill
+        outline = font.render(text, True, outline_color, wraplength=wraplength)
+        surface = pygame.Surface(
+            (fill.get_width() + width * 2, fill.get_height() + width * 2),
+            pygame.SRCALPHA,
+        )
+        for dy in range(-width, width + 1):
+            for dx in range(-width, width + 1):
+                if dx * dx + dy * dy <= width * width and (dx or dy):
+                    surface.blit(outline, (width + dx, width + dy))
+        surface.blit(fill, (width, width))
+        return surface
+    finally:
+        font.align = pygame.FONT_LEFT

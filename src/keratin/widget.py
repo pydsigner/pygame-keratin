@@ -11,7 +11,7 @@ from .style import TagSet
 if typing.TYPE_CHECKING:
     from .style import StyleManager
 
-_max_widget_size = 2**16 - 1
+MAX_WIDGET_SIZE = 2**16 - 1
 
 ALIGN_TOP = 'TOP'
 ALIGN_CENTER = 'CENTER'
@@ -188,7 +188,7 @@ class Widget(BoxMixin):
             raise TypeError(f"{type(self).__name__}.__init__() got {detail}")
 
         min_width, min_height = kw.pop('min_size', (0, 0))
-        max_width, max_height = kw.pop('max_size', (_max_widget_size, _max_widget_size))
+        max_width, max_height = kw.pop('max_size', (MAX_WIDGET_SIZE, MAX_WIDGET_SIZE))
 
         self._parent = None
         self._style = _StyleState(self)
@@ -224,6 +224,7 @@ class Widget(BoxMixin):
         self.max_width = kw.pop('max_width', max_width)
         self.max_height = kw.pop('max_height', max_height)
         self.event_handlers: dict[int, typing.Callable[[pygame.event.Event, bool], bool]] = {}
+        self._scale = 1.0
         self._style.ready = True
 
     @property
@@ -286,6 +287,8 @@ class Widget(BoxMixin):
             self._set_style_manager(value.style_manager, restyle=False)
         if self._focused and value is not None:
             value.defocus_except(self)
+        if value is not None and self._scale != value._scale:
+            self.scale = value._scale
         if not self._style.ready:
             return
         self.restyle_affected()
@@ -423,6 +426,87 @@ class Widget(BoxMixin):
     @font_family.setter
     def font_family(self, value: str | None):
         self._set_font_field('_font_family', None if value is None else str(value))
+
+    @property
+    def scale(self) -> float:
+        """Multiplier applied to this widget's pixel sizes, including stylesheet pixels."""
+        return self._scale
+
+    @scale.setter
+    def scale(self, value: float):
+        """Resize this widget and its style children by ``scale``.
+
+        ``scale`` is measured from the widget's unscaled size of 1. Stylesheet
+        rules keep using their original pixel values; applying them multiplies
+        those pixels by this scale. Text is rendered again at the scaled font
+        size.
+        """
+        if value <= 0:
+            raise ValueError(f'scale must be positive, not {value!r}')
+        if value != self._scale:
+            ratio = value / self._scale
+            self._scale = value
+            self._scale_metrics(ratio)
+        for child in self.iter_style_children():
+            child.scale = value
+
+    def _scale_metrics(self, ratio: float) -> None:
+        """Multiply this widget's current pixel metrics by ``ratio``."""
+        self.padding = (self.padding[0] * ratio, self.padding[1] * ratio)
+        if self.border_width:
+            self.border_width = max(1, round(self.border_width * ratio))
+        if self.background.radius:
+            self.background.radius = max(1, round(self.background.radius * ratio))
+        if self._font_size is not None:
+            self.font_size = max(1, round(self._font_size * ratio))
+        if self._outline_width:
+            self._outline_width = max(1, round(self._outline_width * ratio))
+        if self.min_width:
+            self.min_width *= ratio
+        if self.min_height:
+            self.min_height *= ratio
+        if self.max_width < MAX_WIDGET_SIZE:
+            self.max_width *= ratio
+        if self.max_height < MAX_WIDGET_SIZE:
+            self.max_height *= ratio
+        if getattr(self, '_rect', None) is not None:
+            self.rect = pygame.FRect(self.rect.x, self.rect.y, self.rect.w * ratio, self.rect.h * ratio)
+        spacing = getattr(self, 'spacing', None)
+        if isinstance(spacing, (int, float)):
+            self.spacing = spacing * ratio
+        bar_size = getattr(self, 'bar_size', None)
+        if isinstance(bar_size, (int, float)):
+            self.bar_size = bar_size * ratio
+        self._scale_style_bases(ratio)
+        self.dirty = max(self.dirty, DIRTY_LAYOUT)
+
+    def _scale_style_bases(self, ratio: float) -> None:
+        for name, value in list(self._style.base.items()):
+            if value is _ABSENT:
+                continue
+            self._style.base[name] = self._scaled_style(name, value, ratio)
+
+    def _scaled_style(self, name: str, value: object, scale: float | None = None) -> object:
+        """Return ``value`` with pixel amounts multiplied by ``scale``."""
+        factor = self._scale if scale is None else scale
+        if factor == 1 or value is _ABSENT:
+            return value
+        if name == 'padding' and isinstance(value, tuple):
+            return (value[0] * factor, value[1] * factor)
+        if name in {'font_size', 'border_width', 'outline_width'} and isinstance(value, (int, float)):
+            scaled = max(1, round(value * factor)) if value else 0
+            return scaled
+        if name in {
+            'width', 'height', 'min_width', 'min_height', 'max_width', 'max_height',
+        } and isinstance(value, (int, float)):
+            return value * factor
+        if name in {'min_size', 'max_size'} and isinstance(value, tuple):
+            return (value[0] * factor, value[1] * factor)
+        if name == 'background' and isinstance(value, Background) and value.radius:
+            scaled = value.copy()
+            scaled.radius = max(1, round(value.radius * factor))
+            return scaled
+        return value
 
     @property
     def font_size(self) -> int:
@@ -718,6 +802,7 @@ class Widget(BoxMixin):
                 continue
             if name not in self._style.managed:
                 self._remember_style_base(name)
+            value = self._scaled_style(name, value)
             current = getattr(self, name, _ABSENT)
             if not _values_equal(current, value):
                 setattr(self, name, value)
