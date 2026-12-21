@@ -43,6 +43,9 @@ cq = [
     "pytest-cov",
 ]
 
+[tool.setuptools.package-data]
+keratin = ["defaults.css"]
+
 [tool.setuptools_scm]
 
 [tool.pytest.ini_options]

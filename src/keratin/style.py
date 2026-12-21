@@ -16,7 +16,8 @@ straight to the widget constructor stay as the caller set them.
 the same properties, including ``width``, ``height``, ``min-size``,
 ``max-size``, ``growth-rate``, ``shrink-rate``, and a uniform ``border``.
 Gradients use ``linear-gradient()``, ``radial-gradient()``, and
-``rect-gradient()``.
+``rect-gradient()``. :meth:`StyleManager.load_defaults` appends the bundled
+``defaults.css``.
 """
 
 import inspect
@@ -25,6 +26,7 @@ import re
 import typing
 import weakref
 from collections.abc import Iterable, Iterator, Mapping, MutableSet
+from importlib.resources import files
 
 from cssselect.parser import (
     Attrib,
@@ -349,6 +351,7 @@ class StyleManager:
     ::
 
         sm = StyleManager()
+        sm.load_defaults()
         sm.add('.main-menu button', font_size=22, padding=10)
         sm.add('.negative', color='red')
         menu = sm.new(GridContainer, '.main-menu')(width=800, height=600)
@@ -390,6 +393,14 @@ class StyleManager:
     def load(self, path: str | pathlib.Path) -> None:
         """Read CSS from ``path`` and append its rules."""
         self.parse(pathlib.Path(path).read_text(encoding='utf-8'))
+
+    def load_defaults(self) -> None:
+        """Append the rules from the bundled ``defaults.css``.
+
+        Call this before application rules so later :meth:`add`, :meth:`parse`,
+        and :meth:`load` calls can override the defaults.
+        """
+        self.parse(files('keratin').joinpath('defaults.css').read_text(encoding='utf-8'))
 
     def new[T, W](self,
                cls: type[W],

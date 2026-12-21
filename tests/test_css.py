@@ -12,7 +12,9 @@ from keratin.background import (
     RadialGradientLayer,
     RectGradientLayer,
 )
-from keratin.button import TextButton
+from keratin.button import BUTTON_HOVER, BUTTON_PRESSED, TextButton
+from keratin.entry import Entry
+from keratin.label import Label
 from keratin.style import StyleManager
 
 pygame.init()
@@ -80,6 +82,65 @@ def test_load_reads_a_css_file(tmp_path: pathlib.Path):
     manager.load(path)
     button = manager.new(TextButton)('Save', _noop)
     assert button.color == (0, 0, 128, 255)
+
+
+_INK = (0x1c, 0x24, 0x30, 255)
+_BUTTON = (0xe6, 0xed, 0xf5, 255)
+_HOVER = (0xd5, 0xe1, 0xef, 255)
+_PRESSED = (0xc2, 0xd2, 0xe4, 255)
+_BORDER = (0x9a, 0xad, 0xc2, 255)
+
+
+def test_load_defaults_styles_labels_buttons_and_entries():
+    manager = StyleManager()
+    manager.load_defaults()
+    label = manager.new(Label)('Hi')
+    button = manager.new(TextButton)('Save', _noop)
+    entry = manager.new(Entry)('Ada')
+    assert label.color == _INK
+    assert label.font_family == 'dejavusans'
+    assert label.font_size == 18
+    assert button.font_size == 18
+    assert button.padding == (14, 8)
+    assert button.border_width == 1
+    assert button.border_color == _BORDER
+    assert button.background.radius == 8
+    assert isinstance(button.background.layers[0], ColorLayer)
+    assert button.background.layers[0].color == _BUTTON
+    assert button.color == _INK
+    assert entry.color == _INK
+    assert entry.font_size == 18
+    assert entry.padding == (8, 6)
+    assert entry.rect.h >= entry.min_height
+    assert entry.min_height >= entry.padding[1] * 2 + 18
+    title = manager.new(Label, '.title')('Heading')
+    assert title.font_size == 28
+    assert title.font_weight == 700
+    assert entry.border_width == 1
+    assert entry.background.radius == 6
+    assert isinstance(entry.background.layers[0], ColorLayer)
+    assert entry.background.layers[0].color == (255, 255, 255, 255)
+
+    button.state = BUTTON_HOVER
+    assert button.background.layers[0].color == _HOVER
+    assert button.background.radius == 8
+    assert button.border_width == 1
+    button.state = BUTTON_PRESSED
+    assert button.background.layers[0].color == _PRESSED
+    assert button.background.radius == 8
+
+
+def test_later_rules_override_defaults():
+    manager = StyleManager()
+    manager.load_defaults()
+    manager.parse('label { color: navy; font-size: 22px; } button { padding: 2px; }')
+    button = manager.new(TextButton)('Save', _noop)
+    label = manager.new(Label)('Hi')
+    assert button.color == (0, 0, 128, 255)
+    assert label.color == (0, 0, 128, 255)
+    assert label.font_size == 22
+    assert button.padding == (2, 2)
+    assert button.background.radius == 8
 
 
 def test_gallery_stylesheet_loads():
