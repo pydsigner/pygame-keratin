@@ -820,9 +820,11 @@ class Widget(BoxMixin):
             return
         if 'border_radius' not in self._style.managed:
             self._remember_style_base('border_radius')
-        radius = self._scaled_style('border_radius', radius)
-        if not _values_equal(self.border_radius, radius):
-            self.border_radius = radius
+        scaled = self._scaled_style('border_radius', radius)
+        if isinstance(scaled, bool) or not isinstance(scaled, (int, float)):
+            raise TypeError(f'border_radius must be an int, not {scaled!r}')
+        if not _values_equal(self.border_radius, scaled):
+            self.border_radius = int(scaled)
 
     def _drop_unmatched_styles(self, styles: typing.Mapping[str, object]) -> None:
         for name in list(self._style.managed):
