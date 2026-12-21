@@ -12,8 +12,9 @@ width then height. ``border``, ``border-width``, ``border-color``, and
 :class:`~keratin.background.RadialGradientLayer`, and
 :class:`~keratin.background.RectGradientLayer`. Stop positions are
 percentages. ``rect-gradient()`` takes an optional px corner radius before
-the stops. ``border-radius`` sets :attr:`Background.radius` on the
-background from the same rule.
+the stops. ``border-radius`` is its own property, so a later
+``:hover`` or ``:pressed`` rule can change the background and keep
+the radius from an earlier rule.
 
 Commands are not style properties and have no CSS form here.
 """
@@ -94,6 +95,8 @@ def _declarations(content: typing.Iterable[_Token]) -> dict[str, object]:
     built = background.build()
     if built is not None:
         props['background'] = built
+    if background.radius is not None:
+        props['border_radius'] = background.radius
     border.apply(props)
     return props
 
@@ -144,13 +147,13 @@ class _BackgroundRule:
 
     def build(self) -> Background | None:
         """Return the background this rule described, if it described one."""
-        if not self.used and self.radius is None:
+        if not self.used:
             return None
         layers: list[Layer] = []
         if self.color is not None:
             layers.append(self.color)
         layers.extend(self.images)
-        return Background(*layers, radius=0 if self.radius is None else self.radius)
+        return Background(*layers)
 
 
 class _BorderRule:

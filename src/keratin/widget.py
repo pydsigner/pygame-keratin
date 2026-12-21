@@ -353,6 +353,14 @@ class Widget(BoxMixin):
         self.dirty = max(self.dirty, DIRTY_CONTENT)
 
     @property
+    def border_radius(self) -> int:
+        """Corner radius of ``background``, in pixels."""
+        return self.background.radius
+    @border_radius.setter
+    def border_radius(self, value: int):
+        self.background.radius = value
+
+    @property
     def border_width(self) -> int:
         """Border stroke width in pixels. ``0`` draws no border.
 
@@ -493,7 +501,7 @@ class Widget(BoxMixin):
             return value
         if name == 'padding' and isinstance(value, tuple):
             return (value[0] * factor, value[1] * factor)
-        if name in {'font_size', 'border_width', 'outline_width'} and isinstance(value, (int, float)):
+        if name in {'font_size', 'border_width', 'border_radius', 'outline_width'} and isinstance(value, (int, float)):
             scaled = max(1, round(value * factor)) if value else 0
             return scaled
         if name in {
@@ -797,7 +805,9 @@ class Widget(BoxMixin):
         goes back to the value it had before the stylesheet first set it.
         """
         self._drop_unmatched_styles(styles)
-        for name, value in styles.items():
+        pending = dict(styles)
+        radius = pending.pop('border_radius', _ABSENT)
+        for name, value in pending.items():
             if name in self._style.inline:
                 continue
             if name not in self._style.managed:
@@ -806,6 +816,13 @@ class Widget(BoxMixin):
             current = getattr(self, name, _ABSENT)
             if not _values_equal(current, value):
                 setattr(self, name, value)
+        if radius is _ABSENT or 'background' in self._style.inline or 'border_radius' in self._style.inline:
+            return
+        if 'border_radius' not in self._style.managed:
+            self._remember_style_base('border_radius')
+        radius = self._scaled_style('border_radius', radius)
+        if not _values_equal(self.border_radius, radius):
+            setattr(self, 'border_radius', radius)
 
     def _drop_unmatched_styles(self, styles: typing.Mapping[str, object]) -> None:
         for name in list(self._style.managed):

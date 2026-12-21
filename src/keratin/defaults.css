@@ -1,9 +1,8 @@
 /* Default keratin stylesheet. StyleManager.load_defaults() appends these rules.
    Later rules override them. Button text is a child label, so label rules
-   cover both captions and text buttons. Hover and pressed faces repeat
-   border-radius: a background rule replaces the whole background, including
-   the radius from the normal rule. Tag a heading with .title for the larger
-   bold size. */
+   cover both captions and text buttons. Hover and pressed faces change the
+   background only; border-radius stays with the normal rule. Tag a heading
+   with .title for the larger bold size. */
 
 label,
 entry,
@@ -30,12 +29,10 @@ button {
 
 button:hover {
     background-color: #d5e1ef;
-    border-radius: 8px;
 }
 
 button:pressed {
     background-color: #c2d2e4;
-    border-radius: 8px;
 }
 
 entry {

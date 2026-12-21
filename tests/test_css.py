@@ -37,7 +37,6 @@ button {
 }
 button:hover {
     background-image: radial-gradient(circle closest-side at center, #fff, #000);
-    border-radius: 8px;
 }
 """
 
@@ -63,6 +62,7 @@ def test_stylesheet_builds_stops_padding_and_font():
     assert isinstance(hover, RadialGradientLayer)
     assert hover.shape == 'circle'
     assert hover.extent == 'closest-side'
+    assert button.background.radius == 8
 
 
 def test_background_color_sits_under_the_gradient():
@@ -152,6 +152,10 @@ def test_gallery_stylesheet_loads():
     assert isinstance(layer, RectGradientLayer)
     assert layer.radius == 16
     assert button.background.radius == 16
+    button.state = BUTTON_HOVER
+    assert button.background.radius == 16
+    button.state = BUTTON_PRESSED
+    assert button.background.radius == 16
 
 
 def test_panel_box_sets_rect_limits_and_rates():
@@ -210,6 +214,38 @@ def test_border_shorthand_and_longhands():
     wide = manager.new(Widget, '.box.wide')()
     assert wide.border_width == 4
     assert wide.border_color == (0x11, 0x22, 0x33, 255)
+
+
+def test_hover_keeps_border_radius_from_the_base_rule():
+    manager = StyleManager()
+    manager.parse('''
+        button {
+            background-color: #2463ba;
+            border-radius: 12px;
+        }
+        button:hover { background-color: #3a7ed6; }
+        button.square:hover { border-radius: 0; }
+    ''')
+    button = manager.new(TextButton)('Save', _noop)
+    assert button.background.radius == 12
+    button.state = BUTTON_HOVER
+    assert button.background.layers[0].color == (0x3a, 0x7e, 0xd6, 255)
+    assert button.background.radius == 12
+    square = manager.new(TextButton, '.square')('Flat', _noop)
+    square.state = BUTTON_HOVER
+    assert square.background.radius == 0
+
+
+def test_border_radius_alone_does_not_replace_the_background():
+    manager = StyleManager()
+    manager.parse('''
+        label { background-color: white; }
+        label.pill { border-radius: 10px; }
+    ''')
+    label = manager.new(Label, '.pill')('Hi')
+    assert isinstance(label.background.layers[0], ColorLayer)
+    assert label.background.layers[0].color == (255, 255, 255, 255)
+    assert label.background.radius == 10
 
 
 def test_unsupported_css_is_rejected():
