@@ -431,8 +431,9 @@ class Widget(BoxMixin):
 
     @property
     def font_family(self) -> str:
-        """Typeface name. Unset values come from ``parent``, then ``dejavusans``."""
-        return self._inherited('_font_family', 'dejavusans')
+        """Typeface name. Unset values come from ``parent``, then the default
+        Pygame font."""
+        return self._inherited('_font_family', None)
     @font_family.setter
     def font_family(self, value: str | None):
         self._set_font_field('_font_family', None if value is None else str(value))
