@@ -6,7 +6,7 @@ os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
 import pygame
 
 from keratin.button import TextButton
-from keratin.font import pygame_font, render_text
+from keratin.font import pygame_font, render_text, widget_font
 from keratin.label import Label
 from keratin.pack import PackContainer
 from keratin.widget import ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT, ALIGN_TOP
@@ -50,7 +50,7 @@ def test_centered_label_stays_centered_when_text_size_changes():
 
 def test_unconstrained_multiline_label_fits_the_longest_line():
     label = Label('Hi\nHello')
-    longest = pygame_font('dejavusans', 16, 400, False).size('Hello')[0]
+    longest = widget_font(label).size('Hello')[0]
     assert label.text_image.get_width() == longest
     assert label.rect.w == longest
 
@@ -108,7 +108,8 @@ def test_single_line_label_does_not_wrap_when_the_font_grows():
     button = TextButton('Pause', lambda _event: None)
     bar.add(button, x=ALIGN_LEFT, y=ALIGN_TOP)
     label = next(iter(button.children))
-    natural = pygame_font('dejavusans', 24, 400, False).size('Pause')
+    # The default Pygame face renders a couple of pixels taller than Font.size.
+    natural = render_text(widget_font(label), 'Pause', (255, 255, 255)).get_size()
     assert label.text_image.get_size() == natural
     assert label.rect.h == natural[1]
 
