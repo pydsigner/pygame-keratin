@@ -16,6 +16,9 @@ them.
    button
    label
    entry
+   menu
+   combo
+   popup
    slider
    background
    font

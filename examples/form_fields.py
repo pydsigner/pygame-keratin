@@ -10,9 +10,11 @@ from keratin.button import (
     Button,
     TextButton,
 )
+from keratin.combo import ComboBox
 from keratin.entry import Entry
 from keratin.grid import GridContainer
 from keratin.label import Label
+from keratin.menu import DropDownMenu
 from keratin.widget import ALIGN_CENTER, ALIGN_LEFT, Widget
 
 pygame.init()
@@ -91,6 +93,21 @@ grid.add(submit, column=0, row=2)
 grid.add(widget_button, column=1, row=2)
 grid.add(caption('Mask'), column=0, row=3)
 grid.add(badge, column=1, row=3)
+grid.add(caption('Size'), column=0, row=4)
+grid.add(DropDownMenu(
+    ['Small', 'Medium', 'Large'],
+    index=1,
+    on_select=lambda index: print(f'Size index {index}'),
+    color=(24, 24, 24),
+    growth_rate=(1, 0),
+), column=1, row=4)
+grid.add(caption('Flavor'), column=0, row=5)
+grid.add(ComboBox(
+    ['Vanilla', 'Chocolate', 'Mint'],
+    on_change=lambda text: print(f'Flavor: {text}'),
+    color=(24, 24, 24),
+    growth_rate=(1, 0),
+), column=1, row=5)
 
 clock = pygame.time.Clock()
 

@@ -6,7 +6,8 @@ its hyphenated form (``grid-container`` matches ``GridContainer``). CSS classes
 are tags: ``.menu`` matches a widget whose ``tags`` contain ``menu``. ``#save``
 matches ``css_id``. ``:not()``, ``:hover``, and ``:pressed`` are supported,
 along with the combinators `` `` (descendant), ``>``, ``+``, and ``~``.
-``:hover`` and ``:pressed`` match a button while it is in that state.
+``:hover`` and ``:pressed`` match while a widget's ``state`` is hover or
+pressed. Buttons, drop-down menus, and combo boxes set that state.
 
 When several rules set the same property, the one with the higher CSS
 specificity wins. Equal specificity keeps the later rule. Properties passed
@@ -302,7 +303,7 @@ def matches(tree: object, node: 'Widget | _Subject') -> bool:
 
 
 def _in_pseudo_state(ident: str, node: 'Widget | _Subject') -> bool:
-    """Whether ``node`` is a button currently in the ``:hover`` or ``:pressed`` state."""
+    """Whether ``node`` is currently in the ``:hover`` or ``:pressed`` state."""
     if isinstance(node, _Subject):
         return False
     return getattr(node, 'state', 0) == _STATE_PSEUDOS[ident]

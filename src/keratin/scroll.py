@@ -212,6 +212,7 @@ class ScrollContainer(Container):
             bar.draw()
             self.image.blit(bar.image, bar.rect)
         self._paint_border()
+        self._composite_popups()
 
     def handle_event(self, event: pygame.event.Event, received: bool) -> bool:
         """Scroll with the wheel, let the bars drag, and clip clicks to the viewport.
@@ -225,6 +226,8 @@ class ScrollContainer(Container):
         """
         if not self.visible or getattr(self, '_rect', None) is None:
             return False
+        if self.parent is None and not received and self._offer_popups(event):
+            return True
         for bar in (self._vbar, self._hbar):
             if bar.handle_event(event, received):
                 received = True

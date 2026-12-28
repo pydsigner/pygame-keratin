@@ -193,6 +193,7 @@ class Widget(BoxMixin):
         max_width, max_height = kw.pop('max_size', (MAX_WIDGET_SIZE, MAX_WIDGET_SIZE))
 
         self._parent = None
+        self._popup_hold = None
         self._style = _StyleState(self)
         self._dirty = DIRTY_LAYOUT
         self._visible = visible
@@ -804,14 +805,69 @@ class Widget(BoxMixin):
     def iter_style_children(self) -> typing.Iterator['Widget']:
         """Yield child widgets that selectors and the style manager should see.
 
-        The base widget has no children. Containers yield their children.
-        Override this when a subclass parents widgets that descendant selectors
-        should match.
+        The base widget yields the overlay it holds, if any. Containers also
+        yield their children. Override this when a subclass parents widgets
+        that descendant selectors should match.
+
+        Yields:
+            The held overlay, when this widget holds one.
+        """
+        if self._popup_hold is not None:
+            yield self._popup_hold
+
+    def hold_popup(self, popup: 'Widget | None') -> None:
+        """Remember ``popup`` as the overlay this widget opens.
+
+        The overlay is not a layout child. Style walks include it, and
+        ``iter_popups`` yields it while it is visible.
+
+        Args:
+            popup: Overlay to hold, or ``None`` to drop the current one.
+        """
+        self._popup_hold = popup
+
+    def held_popup(self) -> 'Widget | None':
+        """Overlay this widget holds, or ``None``.
 
         Returns:
-            An empty iterator. Containers yield their children instead.
+            The overlay passed to ``hold_popup``, or ``None``.
         """
-        return iter(())
+        return self._popup_hold
+
+    def dismiss_popup(self) -> None:
+        """Close an overlay this widget opened.
+
+        The base widget closes a held :class:`~keratin.popup.Popup`. A control
+        that opens its own list, such as a drop-down menu, overrides this. A
+        click outside that list calls it on the control that opened the list.
+        """
+        popup = self._popup_hold
+        close = getattr(popup, 'close', None)
+        if callable(close):
+            close()
+
+    def iter_popups(self) -> typing.Iterator['Widget']:
+        """Yield open overlays in this subtree, front-most last.
+
+        Hidden widgets are skipped, and so are their descendants. The overlay
+        is not a layout child. A container with no parent draws these after
+        its own children and offers them pointer events first.
+
+        Yields:
+            Open overlays from this widget and its style children.
+        """
+        if not self.visible:
+            return
+        yield from self._own_popups()
+        for child in self.iter_style_children():
+            yield from child.iter_popups()
+
+    def _own_popups(self) -> typing.Iterator['Widget']:
+        """Yield the overlay this widget itself has open, if any."""
+        popup = self._popup_hold
+        if popup is None or not popup.visible or getattr(popup, '_rect', None) is None:
+            return
+        yield popup
 
     def restyle(self) -> None:
         """Reapply stylesheet rules to this widget and its style children."""

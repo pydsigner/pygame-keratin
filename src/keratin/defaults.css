@@ -1,12 +1,17 @@
 /* Default keratin stylesheet. StyleManager.load_defaults() appends these rules.
    Later rules override them. Button text is a child label, so label rules
-   cover both captions and text buttons. Hover and pressed faces change the
-   background only; border-radius stays with the normal rule. Tag a heading
-   with .title for the larger bold size. */
+   cover both captions and text buttons. A drop-down caption is a label too.
+   Hover and pressed faces change the background only; border-radius stays
+   with the normal rule. Tag a heading with .title for the larger bold size.
+   drop-down-list button is more specific than button, so option rows stay
+   flat instead of picking up the button border. combo-box entry clears the
+   inner field so the combo box draws the border. */
 
 label,
 entry,
-button {
+button,
+drop-down-menu,
+combo-box {
     font-family: dejavusans;
     font-size: 18px;
 }
@@ -41,4 +46,69 @@ entry {
     background-color: #ffffff;
     border: 1px solid #9aadc2;
     border-radius: 6px;
+}
+
+drop-down-menu {
+    padding: 6px 8px;
+    background-color: #ffffff;
+    border: 1px solid #9aadc2;
+    border-radius: 6px;
+}
+
+drop-down-menu:hover {
+    background-color: #e6edf5;
+}
+
+drop-down-menu:pressed {
+    background-color: #d5e1ef;
+}
+
+drop-down-list {
+    padding: 4px;
+    background-color: #ffffff;
+    border: 1px solid #9aadc2;
+    border-radius: 6px;
+}
+
+drop-down-list button {
+    padding: 4px 8px;
+    background-color: #ffffff;
+    border: none;
+    border-radius: 4px;
+}
+
+drop-down-list button:hover {
+    background-color: #d5e1ef;
+}
+
+drop-down-list button:pressed {
+    background-color: #c2d2e4;
+}
+
+popup {
+    padding: 8px;
+    background-color: #ffffff;
+    border: 1px solid #9aadc2;
+    border-radius: 6px;
+}
+
+combo-box {
+    padding: 6px 8px;
+    background-color: #ffffff;
+    border: 1px solid #9aadc2;
+    border-radius: 6px;
+}
+
+combo-box:hover {
+    background-color: #e6edf5;
+}
+
+combo-box:pressed {
+    background-color: #d5e1ef;
+}
+
+combo-box entry {
+    padding: 0;
+    background-color: transparent;
+    border: none;
 }

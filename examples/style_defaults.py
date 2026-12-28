@@ -4,10 +4,13 @@ import pygame
 
 from keratin.background import fill
 from keratin.button import Button, RadioButton, RadioGroup, TextButton
+from keratin.combo import ComboBox
 from keratin.entry import Entry
 from keratin.grid import GridContainer
 from keratin.label import Label
+from keratin.menu import DropDownMenu
 from keratin.pack import PackContainer
+from keratin.popup import Popup
 from keratin.scroll import ScrollContainer
 from keratin.slider import Slider
 from keratin.style import StyleManager
@@ -16,7 +19,8 @@ from keratin.widget import ALIGN_CENTER, ALIGN_LEFT, ALIGN_TOP, Widget
 # Uses only StyleManager.load_defaults(). The page fill is here so the
 # default label color is readable; containers themselves stay unfilled.
 # Tab moves focus. Radios stay pressed while selected. Drag the sliders,
-# type in the fields, and scroll the list, including a wide row.
+# type in the fields, open the size menu or the flavor combo, show the details
+# popup, and scroll the list, including a wide row.
 
 pygame.init()
 screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
@@ -100,6 +104,30 @@ sm.new(Slider, parent=form, column=1, row=4)(
     growth_rate=(1, 0), shrink_rate=(1, 0),
 )
 sm.new(Slider, parent=form, column=2, row=5)(0.35, 0, 1, vertical=True)
+
+sm.new(Label, parent=form, column=0, row=6)('Size', text_align=(ALIGN_LEFT, ALIGN_CENTER))
+sm.new(DropDownMenu, parent=form, column=1, row=6)(
+    ['Small', 'Medium', 'Large'],
+    index=1,
+    on_select=lambda index: print(f"Size: {['Small', 'Medium', 'Large'][index]}"),
+    growth_rate=(1, 0),
+    shrink_rate=(1, 0),
+)
+
+sm.new(Label, parent=form, column=0, row=7)('Flavor', text_align=(ALIGN_LEFT, ALIGN_CENTER))
+sm.new(ComboBox, parent=form, column=1, row=7)(
+    ['Vanilla', 'Chocolate', 'Mint'],
+    on_change=lambda text: print(f'Flavor: {text}'),
+    growth_rate=(1, 0),
+    shrink_rate=(1, 0),
+)
+
+details = sm.new(Popup)(Label('Served cold.'))
+details_button = sm.new(TextButton, parent=form, column=1, row=8)(
+    'Details',
+    lambda event: details.close() if details.open else details.show(details_button),
+)
+details_button.hold_popup(details)
 
 sm.new(Label, parent=form, column=0, row=5, columnspan=2)(
     'Tab moves focus. The list scrolls.\n'
